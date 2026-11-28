@@ -44,6 +44,7 @@
   --color-warning-soft: rgb(240 195 90 / 0.14);
   --color-danger: #f17575;
   --color-danger-soft: rgb(241 117 117 / 0.14);
+  --color-extreme: #e070d8;
 
   --font-family: 'JetBrains Mono', ui-monospace, 'DejaVu Sans Mono', monospace;
 
@@ -89,4 +90,24 @@ p,
 dl,
 dd {
   margin: 0;
+}
+
+[data-severity='low'] {
+  --severity-color: var(--color-good);
+}
+
+[data-severity='moderate'] {
+  --severity-color: var(--color-warning);
+}
+
+[data-severity='high'] {
+  --severity-color: var(--color-accent);
+}
+
+[data-severity='very-high'] {
+  --severity-color: var(--color-danger);
+}
+
+[data-severity='extreme'] {
+  --severity-color: var(--color-extreme);
 }

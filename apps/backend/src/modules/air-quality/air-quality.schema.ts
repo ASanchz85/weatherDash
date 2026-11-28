@@ -7,6 +7,7 @@ export const airQualityResponseSchema = z.object({
   current: z.object({
     european_aqi: measure,
     pm2_5: measure,
+    pm10: measure,
     dust: measure,
     uv_index: measure,
     olive_pollen: measure,

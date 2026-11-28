@@ -51,8 +51,49 @@ describe('WindAirPanel', () => {
     expect(screen.getByText('22')).toBeInTheDocument();
     expect(screen.getByText('Razonable')).toBeInTheDocument();
     expect(screen.getByText('3,3 µg/m³')).toBeInTheDocument();
+    expect(screen.getByText('PM10')).toBeInTheDocument();
+    expect(screen.getByText('5,1 µg/m³')).toBeInTheDocument();
+    expect(screen.queryByText('Polvo')).not.toBeInTheDocument();
     expect(screen.getByText('Sin polen')).toBeInTheDocument();
     expect(screen.getByText('Índice UV')).toBeInTheDocument();
+  });
+
+  it('colorea PM2,5, PM10, UV y el índice con su severidad y marca la alerta', () => {
+    renderPanel(
+      readyWeather,
+      {
+        status: 'ready',
+        data: buildAirQualityData({ europeanAqi: 70, pm25: 60, pm10: 125, uvIndex: 11 }),
+        refreshFailed: false,
+      },
+    );
+
+    const severityOf = (text: string) => screen.getByText(text).closest('[data-severity]');
+    expect(severityOf('60 µg/m³')).toHaveAttribute('data-severity', 'high');
+    expect(severityOf('60 µg/m³')).toHaveAttribute('data-alert');
+    expect(severityOf('125 µg/m³')).toHaveAttribute('data-severity', 'high');
+    expect(severityOf('11')).toHaveAttribute('data-severity', 'extreme');
+    expect(severityOf('70')).toHaveAttribute('data-severity', 'high');
+  });
+
+  it('no marca alerta con valores bajos', () => {
+    renderPanel();
+
+    expect(screen.getByText('3,3 µg/m³').closest('[data-severity]')).toHaveAttribute('data-severity', 'low');
+    expect(screen.getByText('3,3 µg/m³').closest('[data-alert]')).toBeNull();
+  });
+
+  it('marca la alerta del bloque de viento con la severidad de las rachas', () => {
+    const base = buildWeatherData();
+    renderPanel({
+      status: 'ready',
+      data: { ...base, current: { ...base.current, windSpeed: 20, windGusts: 95 } },
+      refreshFailed: false,
+    });
+
+    const wind = screen.getByRole('region', { name: 'Viento' });
+    expect(wind).toHaveAttribute('data-severity', 'extreme');
+    expect(wind).toHaveAttribute('data-alert');
   });
 
   it('muestra el polen dominante cuando lo hay', () => {

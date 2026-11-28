@@ -65,6 +65,7 @@ export const airQualityResponse: AirQualityResponse = {
   current: {
     european_aqi: 22,
     pm2_5: 3.3,
+    pm10: 5.1,
     dust: 0,
     uv_index: 0,
     olive_pollen: 0,
@@ -76,6 +77,7 @@ export function buildAirQuality(): AirQualitySnapshot {
   return {
     europeanAqi: 22,
     pm25: 3.3,
+    pm10: 5.1,
     dust: 0,
     uvIndex: 0,
     pollen: { olive: 0, grass: 0 },

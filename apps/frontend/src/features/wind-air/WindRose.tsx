@@ -1,8 +1,11 @@
+import { severityAttributes, type Severity } from '../severity/severity';
 import { formatWindDirection } from './windAirFormat';
 
 interface WindRoseProps {
   /** Dirección de la que viene el viento, en grados (0 = norte); null si no hay dato. */
   directionDegrees: number | null;
+  /** Colorea la flecha; sin ella conserva el naranja de acento. */
+  severity?: Severity | null;
   className?: string;
 }
 
@@ -23,14 +26,20 @@ function polar(angle: number, radius: number): { x: number; y: number } {
 }
 
 /** Rosa de los vientos en SVG: la flecha apunta hacia donde sopla el viento, es decir, opuesta a su procedencia. */
-export function WindRose({ directionDegrees, className }: WindRoseProps) {
+export function WindRose({ directionDegrees, severity = null, className }: WindRoseProps) {
   const label =
     directionDegrees === null
       ? 'Dirección del viento no disponible'
       : `Viento del ${formatWindDirection(directionDegrees)} (${Math.round(directionDegrees)}°)`;
 
   return (
-    <svg className={className} viewBox="0 0 100 100" role="img" aria-label={label}>
+    <svg
+      className={className}
+      viewBox="0 0 100 100"
+      role="img"
+      aria-label={label}
+      {...severityAttributes(severity)}
+    >
       <circle cx={CENTER} cy={CENTER} r={RING_RADIUS} fill="none" stroke="var(--color-border-subtle)" strokeWidth="2" />
       {INTERCARDINAL_ANGLES.map((angle) => {
         const outer = polar(angle, RING_RADIUS);
@@ -66,7 +75,7 @@ export function WindRose({ directionDegrees, className }: WindRoseProps) {
       })}
       {directionDegrees !== null && (
         <g transform={`rotate(${(directionDegrees + 180) % 360} ${CENTER} ${CENTER})`} data-testid="wind-arrow">
-          <polygon points="50,24 57,60 50,53 43,60" fill="var(--color-accent)" />
+          <polygon points="50,24 57,60 50,53 43,60" fill="var(--severity-color, var(--color-accent))" />
         </g>
       )}
       <circle cx={CENTER} cy={CENTER} r="3" fill="var(--color-text)" />

@@ -19,12 +19,21 @@ describe('normalizeAirQuality', () => {
 
   it('usa null cuando el proveedor no cubre el polen o faltan medidas', () => {
     const snapshot = normalizeAirQuality({
-      current: { european_aqi: 40, pm2_5: 15.7, dust: 0, uv_index: null, olive_pollen: null, grass_pollen: null },
+      current: {
+        european_aqi: 40,
+        pm2_5: 15.7,
+        pm10: null,
+        dust: 0,
+        uv_index: null,
+        olive_pollen: null,
+        grass_pollen: null,
+      },
     });
 
     expect(snapshot).toEqual({
       europeanAqi: 40,
       pm25: 15.7,
+      pm10: null,
       dust: 0,
       uvIndex: null,
       pollen: { olive: null, grass: null },
@@ -36,6 +45,7 @@ describe('normalizeAirQuality', () => {
     expect(normalizeAirQuality({ current: {} })).toEqual({
       europeanAqi: null,
       pm25: null,
+      pm10: null,
       dust: null,
       uvIndex: null,
       pollen: { olive: null, grass: null },
@@ -63,7 +73,7 @@ describe('createOpenMeteoAirQualityProvider', () => {
     expect(url.searchParams.get('latitude')).toBe('40.41123');
     expect(url.searchParams.get('timezone')).toBe('Europe/Madrid');
     expect(url.searchParams.get('current')).toBe(
-      'european_aqi,pm2_5,dust,uv_index,olive_pollen,grass_pollen',
+      'european_aqi,pm2_5,pm10,dust,uv_index,olive_pollen,grass_pollen',
     );
     expect(snapshot).toEqual(buildAirQuality());
   });

@@ -20,16 +20,36 @@ describe('Metric', () => {
     expect(screen.getByText('3')).toBeInTheDocument();
   });
 
-  it('muestra un detalle junto al valor y marca el tono', () => {
-    const { container } = renderMetric({ value: '22', detail: 'Razonable', tone: 'good' });
+  it('muestra un detalle junto al valor y marca la severidad', () => {
+    const { container } = renderMetric({ value: '22', detail: 'Razonable', severity: 'low' });
 
     expect(within(container).getByText('Razonable')).toBeInTheDocument();
-    expect(container.querySelector('[data-tone="good"]')).not.toBeNull();
+    expect(container.querySelector('[data-severity="low"]')).not.toBeNull();
+    expect(container.querySelector('[data-alert]')).toBeNull();
   });
 
-  it('no marca ningún tono por defecto', () => {
+  it('marca la alerta desde el nivel alto', () => {
+    const { container } = renderMetric({ severity: 'high' });
+
+    expect(container.querySelector('[data-severity="high"][data-alert]')).not.toBeNull();
+  });
+
+  it('anuncia el nivel en texto cuando no hay detalle visible', () => {
+    renderMetric({ severity: 'very-high' });
+
+    expect(screen.getByText('Nivel muy alto')).toBeInTheDocument();
+  });
+
+  it('no repite el nivel oculto si ya hay un detalle', () => {
+    renderMetric({ severity: 'moderate', detail: 'Moderada' });
+
+    expect(screen.queryByText(/^Nivel /)).not.toBeInTheDocument();
+  });
+
+  it('no marca ninguna severidad por defecto', () => {
     const { container } = renderMetric();
 
-    expect(container.querySelector('[data-tone]')).toBeNull();
+    expect(container.querySelector('[data-severity]')).toBeNull();
+    expect(screen.queryByText(/^Nivel /)).not.toBeInTheDocument();
   });
 });

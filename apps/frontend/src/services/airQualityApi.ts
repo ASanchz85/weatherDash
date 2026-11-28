@@ -16,11 +16,12 @@ function isNullableNumber(value: unknown): value is number | null {
 /** Valida en tiempo de ejecución la respuesta de la API local antes de usarla en la interfaz. */
 export function parseAirQualityData(value: unknown): AirQualityData {
   if (!isRecord(value)) throw new AirQualityApiError('Respuesta de calidad del aire no válida');
-  const { europeanAqi, pm25, dust, uvIndex, pollen, updatedAt, stale } = value;
+  const { europeanAqi, pm25, pm10, dust, uvIndex, pollen, updatedAt, stale } = value;
 
   if (
     !isNullableNumber(europeanAqi) ||
     !isNullableNumber(pm25) ||
+    !isNullableNumber(pm10) ||
     !isNullableNumber(dust) ||
     !isNullableNumber(uvIndex) ||
     !isRecord(pollen) ||
@@ -36,6 +37,7 @@ export function parseAirQualityData(value: unknown): AirQualityData {
   return {
     europeanAqi,
     pm25,
+    pm10,
     dust,
     uvIndex,
     pollen: { olive: pollen.olive, grass: pollen.grass },

@@ -5,6 +5,8 @@ export interface AirQualityData {
   europeanAqi: number | null;
   /** Partículas PM2.5 en µg/m³. */
   pm25: number | null;
+  /** Partículas PM10 en µg/m³. */
+  pm10: number | null;
   /** Polvo (p. ej. sahariano) en µg/m³. */
   dust: number | null;
   uvIndex: number | null;
