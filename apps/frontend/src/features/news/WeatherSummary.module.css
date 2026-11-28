@@ -31,10 +31,11 @@
   color: var(--color-rain);
 }
 
-.rose {
-  flex-shrink: 0;
-  width: var(--forecast-content-height);
-  height: var(--forecast-content-height);
+.windBlock {
+  --wind-rose-size: var(--forecast-content-height);
+  --wind-speed-size: clamp(2.2rem, 15cqi, 5rem);
+  --wind-detail-size: clamp(0.8rem, 4cqi, 1.2rem);
+  --wind-gap: clamp(8px, 4cqi, 28px);
 }
 
 .text {
@@ -54,14 +55,6 @@
   font-weight: 400;
   letter-spacing: 0;
   vertical-align: 0.95em;
-  color: var(--color-text-muted);
-}
-
-.speedUnit {
-  margin-left: 0.3em;
-  font-size: 0.3em;
-  font-weight: 400;
-  letter-spacing: 0;
   color: var(--color-text-muted);
 }
 

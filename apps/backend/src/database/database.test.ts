@@ -95,4 +95,23 @@ describe('openDatabase', () => {
     expect(db.pragma('user_version', { simple: true })).toBe(SCHEMA_VERSION);
     db.close();
   });
+
+  it('al migrar desde la versión 5 descarta solo el snapshot de calidad del aire', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'weatherdash-'));
+    directories.push(directory);
+    const path = join(directory, 'db.sqlite');
+
+    const legacy = openDatabase(path);
+    legacy
+      .prepare("INSERT INTO snapshots (resource, payload, fetched_at) VALUES ('weather', '{}', 1), ('air-quality', '{}', 1)")
+      .run();
+    legacy.pragma('user_version = 5');
+    legacy.close();
+
+    const db = openDatabase(path);
+
+    expect(db.prepare('SELECT resource FROM snapshots').pluck().all()).toEqual(['weather']);
+    expect(db.pragma('user_version', { simple: true })).toBe(SCHEMA_VERSION);
+    db.close();
+  });
 });

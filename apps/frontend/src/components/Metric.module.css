@@ -21,24 +21,13 @@
   box-shadow: inset 0 0 0 1px var(--highlight-ring);
 }
 
-.toned {
-  background: color-mix(in srgb, var(--tone) 18%, var(--color-surface-raised));
+.metric[data-alert] {
+  background: color-mix(in srgb, var(--severity-color) 16%, var(--color-surface-raised));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--severity-color) 45%, transparent);
 }
 
-.metric[data-tone='good'] {
-  --tone: var(--color-good);
-}
-
-.metric[data-tone='warning'] {
-  --tone: var(--color-warning);
-}
-
-.metric[data-tone='accent'] {
-  --tone: var(--color-accent);
-}
-
-.metric[data-tone='danger'] {
-  --tone: var(--color-danger);
+.metric[data-severity] .value {
+  color: var(--severity-color);
 }
 
 .label {
@@ -67,5 +56,5 @@
   margin-left: 0.5em;
   font-size: 0.6em;
   font-weight: 400;
-  color: var(--tone, var(--color-text-muted));
+  color: var(--severity-color, var(--color-text-muted));
 }

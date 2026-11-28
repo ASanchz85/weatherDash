@@ -1,38 +1,28 @@
-import { CloudOff, Cloud, Flower2, Gauge, Haze, Leaf, Sparkles, Sun } from 'lucide-react';
+import { Bubbles, CloudOff, Cloud, Flower2, Gauge, Grip, Leaf, Sun } from 'lucide-react';
 
-import { Metric, type MetricTone } from '../../components/Metric';
+import { Metric } from '../../components/Metric';
 import type { AirQualityData } from '../../types/airQuality';
 import type { WeatherData } from '../../types/weather';
 import type { AirQualityState, WeatherState } from '../dashboard/useDashboardData';
 import detailsStyles from '../weather/WeatherDetails.module.css';
-import { formatPercentage, formatUpdatedAt, formatWindSpeed } from '../weather/weatherFormat';
+import { formatPercentage, formatUpdatedAt } from '../weather/weatherFormat';
 import { weatherStatus } from '../weather/weatherStatus';
 import weatherMessageStyles from '../weather/WeatherPanel.module.css';
 import styles from './WindAirPanel.module.css';
-import { WindRose } from './WindRose';
+import { WindReading } from './WindReading';
 import {
   airQualityLevel,
   formatMicrograms,
   formatPollen,
   formatPressure,
   formatUvIndex,
-  formatWindDirection,
-  type AirQualityTone,
 } from './windAirFormat';
+import { airQualitySeverity, pm10Severity, pm25Severity, uvIndexSeverity } from './windAirSeverity';
 
 interface WindAirPanelProps {
   weather: WeatherState;
   airQuality: AirQualityState;
 }
-
-const TONE_BY_AIR_QUALITY: Readonly<Record<AirQualityTone, MetricTone>> = {
-  good: 'good',
-  fair: 'good',
-  moderate: 'warning',
-  poor: 'accent',
-  'very-poor': 'danger',
-  extreme: 'danger',
-};
 
 function airQualityStatus(state: AirQualityState): string | null {
   if (state.status !== 'ready') return null;
@@ -48,14 +38,21 @@ function AirQualityMetrics({ data }: { data: AirQualityData }) {
         icon={Leaf}
         label="Calidad del aire"
         value={data.europeanAqi === null ? '—' : String(Math.round(data.europeanAqi))}
-        {...(level ? { detail: level.label, tone: TONE_BY_AIR_QUALITY[level.tone] } : {})}
+        {...(level ? { detail: level.label } : {})}
+        severity={airQualitySeverity(level)}
         compact
         wide
       />
-      <Metric icon={Haze} label="PM2,5" value={formatMicrograms(data.pm25)} compact />
-      <Metric icon={Sparkles} label="Polvo" value={formatMicrograms(data.dust)} compact />
+      <Metric icon={Grip} label="PM2,5" value={formatMicrograms(data.pm25)} severity={pm25Severity(data.pm25)} compact />
+      <Metric icon={Bubbles} label="PM10" value={formatMicrograms(data.pm10)} severity={pm10Severity(data.pm10)} compact />
       <Metric icon={Flower2} label="Polen" value={formatPollen(data.pollen)} compact />
-      <Metric icon={Sun} label="Índice UV" value={formatUvIndex(data.uvIndex)} compact />
+      <Metric
+        icon={Sun}
+        label="Índice UV"
+        value={formatUvIndex(data.uvIndex)}
+        severity={uvIndexSeverity(data.uvIndex)}
+        compact
+      />
     </dl>
   );
 }
@@ -106,19 +103,11 @@ function WindAirDetails({ data, weatherRefreshFailed, airQuality }: WindAirDetai
       </header>
 
       <div className={styles.body}>
-        <section className={styles.wind} aria-label="Viento">
-          <WindRose directionDegrees={current.windDirection} className={styles.rose} />
-          <div>
-            <p className={styles.speed}>
-              {Math.round(current.windSpeed)}
-              <span className={styles.unit}>km/h</span>
-            </p>
-            <p className={styles.windDetail}>Dirección {formatWindDirection(current.windDirection)}</p>
-            <p className={styles.windDetail}>
-              Rachas {current.windGusts === null ? '—' : formatWindSpeed(current.windGusts)}
-            </p>
-          </div>
-        </section>
+        <WindReading
+          speed={current.windSpeed}
+          gusts={current.windGusts}
+          directionDegrees={current.windDirection}
+        />
 
         <div className={styles.conditions}>
           <dl className={styles.airMetrics}>

@@ -1,19 +1,19 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+import { SEVERITY_LABELS, severityAttributes, type Severity } from '../features/severity/severity';
 import styles from './Metric.module.css';
-
-export type MetricTone = 'good' | 'warning' | 'accent' | 'danger';
+import utilities from '../styles/utilities.module.css';
 
 interface MetricProps {
   icon: LucideIcon;
   label: string;
   value: ReactNode;
-  /** Texto breve junto al valor, con el color del tono si lo hay. */
+  /** Texto breve junto al valor, con el color de la severidad si la hay; sustituye al nivel oculto. */
   detail?: string;
   highlighted?: boolean;
-  /** Tinta la ficha con un color de estado (calidad del aire). */
-  tone?: MetricTone;
+  /** Colorea el valor y, desde el nivel de alerta, tinta la ficha. */
+  severity?: Severity | null;
   /** Altura reducida para vistas con muchas fichas. */
   compact?: boolean;
   /** Ocupa todas las columnas de la cuadrícula. */
@@ -27,14 +27,13 @@ export function Metric({
   value,
   detail,
   highlighted = false,
-  tone,
+  severity = null,
   compact = false,
   wide = false,
 }: MetricProps) {
   const className = [
     styles.metric,
     highlighted && styles.highlighted,
-    tone && styles.toned,
     compact && styles.compact,
     wide && styles.wide,
   ]
@@ -42,7 +41,7 @@ export function Metric({
     .join(' ');
 
   return (
-    <div className={className} data-tone={tone}>
+    <div className={className} {...severityAttributes(severity)}>
       <dt className={styles.label}>
         <Icon className={styles.icon} strokeWidth={1.75} aria-hidden="true" />
         {label}
@@ -50,6 +49,9 @@ export function Metric({
       <dd className={styles.value}>
         {value}
         {detail && <span className={styles.detail}>{detail}</span>}
+        {severity && !detail && (
+          <span className={utilities.srOnly}>Nivel {SEVERITY_LABELS[severity].toLowerCase()}</span>
+        )}
       </dd>
     </div>
   );

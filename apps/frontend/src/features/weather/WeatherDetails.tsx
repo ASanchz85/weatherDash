@@ -11,6 +11,7 @@ import {
 
 import { Metric } from '../../components/Metric';
 import type { WeatherData } from '../../types/weather';
+import { windSeverity } from '../wind-air/windAirSeverity';
 import { Temperature } from './Temperature';
 import styles from './WeatherDetails.module.css';
 import { WeatherIcon } from './WeatherIcon';
@@ -20,6 +21,7 @@ import {
   formatUpdatedAt,
   formatWindSpeed,
 } from './weatherFormat';
+import { humiditySeverity } from './weatherSeverity';
 import { weatherStatus } from './weatherStatus';
 
 interface WeatherDetailsProps {
@@ -86,8 +88,18 @@ export function WeatherDetails({ data, refreshFailed }: WeatherDetailsProps) {
           value={<Temperature value={current.apparentTemperature} />}
           highlighted
         />
-        <Metric icon={Droplets} label="Humedad" value={formatPercentage(current.relativeHumidity)} />
-        <Metric icon={Wind} label="Viento" value={formatWindSpeed(current.windSpeed)} />
+        <Metric
+          icon={Droplets}
+          label="Humedad"
+          value={formatPercentage(current.relativeHumidity)}
+          severity={humiditySeverity(current.relativeHumidity)}
+        />
+        <Metric
+          icon={Wind}
+          label="Viento"
+          value={formatWindSpeed(current.windSpeed)}
+          severity={windSeverity(current.windSpeed)}
+        />
         <Metric
           icon={Umbrella}
           label="Precipitación"

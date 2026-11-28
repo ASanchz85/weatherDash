@@ -3,9 +3,7 @@ import { Clock } from '../clock/Clock';
 import type { WeatherState } from '../dashboard/useDashboardData';
 import { Temperature } from '../weather/Temperature';
 import { WeatherIcon } from '../weather/WeatherIcon';
-import { formatWindSpeed } from '../weather/weatherFormat';
-import { WindRose } from '../wind-air/WindRose';
-import { formatWindDirection } from '../wind-air/windAirFormat';
+import { WindReading } from '../wind-air/WindReading';
 import styles from './WeatherSummary.module.css';
 
 function Unavailable({ state }: { state: Exclude<WeatherState, { status: 'ready' }> }) {
@@ -40,19 +38,13 @@ export function WeatherSummary({ state }: { state: WeatherState }) {
                 <p className={styles.detail}>{state.data.current.description}</p>
               </div>
             </section>
-            <section className={styles.block} aria-label="Viento">
-              <WindRose directionDegrees={state.data.current.windDirection} className={styles.rose} />
-              <div className={styles.text}>
-                <p className={styles.temperature}>
-                  {Math.round(state.data.current.windSpeed)}
-                  <span className={styles.speedUnit}>km/h</span>
-                </p>
-                <p className={styles.detail}>Dirección {formatWindDirection(state.data.current.windDirection)}</p>
-                <p className={styles.detail}>
-                  Rachas {state.data.current.windGusts === null ? '—' : formatWindSpeed(state.data.current.windGusts)}
-                </p>
-              </div>
-            </section>
+            <div className={`${styles.block} ${styles.windBlock}`}>
+              <WindReading
+                speed={state.data.current.windSpeed}
+                gusts={state.data.current.windGusts}
+                directionDegrees={state.data.current.windDirection}
+              />
+            </div>
           </>
         ) : (
           <Unavailable state={state} />

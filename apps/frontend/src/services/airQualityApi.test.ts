@@ -26,6 +26,7 @@ describe('parseAirQualityData', () => {
     expect(() => parseAirQualityData(null)).toThrow(AirQualityApiError);
     expect(() => parseAirQualityData({ ...buildAirQualityData(), stale: 'no' })).toThrow(AirQualityApiError);
     expect(() => parseAirQualityData({ ...buildAirQualityData(), pm25: '3.3' })).toThrow(AirQualityApiError);
+    expect(() => parseAirQualityData({ ...buildAirQualityData(), pm10: '5.1' })).toThrow(AirQualityApiError);
     expect(() => parseAirQualityData({ ...buildAirQualityData(), pollen: null })).toThrow(AirQualityApiError);
 
     const { updatedAt: _omitted, ...withoutDate } = buildAirQualityData();

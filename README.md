@@ -173,8 +173,9 @@ apps/
         ├── features/rotation/   useDashboardCycle (ciclo tiempo/noticias), RotatingView (fundido entre vistas), TitleSlide, configuración y parámetros de depuración
         ├── features/theme/     useCommittedTheme (tema día/noche sincronizado con la rotación)
         ├── features/forecast/   WeeklyForecast, HourlyForecast (gráfica de 24 h), formateo
-        ├── features/weather/    WeatherPanel, WeatherDetails, WeatherIcon, formateo
-        ├── features/wind-air/   WindAirPanel, WindRose (rosa de los vientos), formateo de viento y aire
+        ├── features/weather/    WeatherPanel, WeatherDetails, WeatherIcon, weatherSeverity (humedad), formateo
+        ├── features/wind-air/   WindAirPanel, WindReading (viento: rosa, velocidad, dirección y rachas; única definición para la card lateral y el resumen de noticias), WindRose (rosa de los vientos), windAirSeverity (viento, UV, PM2,5, PM10 y EAQI), formateo de viento y aire
+        ├── features/severity/   severity.ts: niveles de severidad compartidos (tipo, etiquetas, alerta y atributos `data-severity`)
         ├── services/            weatherApi, airQualityApi, configApi (fetch a la API local + validación en runtime)
         ├── types/               contratos de la API y tema
         └── styles/              estilos globales y tokens de diseño
@@ -195,6 +196,14 @@ apps/
 - **Tema día/noche**: el tema decide la carpeta de fotos del hero (`assets/day` o `assets/night`; cualquier `.webp` que añadas allí se incluye sin tocar código). Con cada rotación del tiempo se elige al azar una foto distinta de la anterior y se funde sobre ella (`useHeroPhoto`). El tema depende de `is_day`: el primer dato válido y la rotación desactivada se aplican al instante; un cambio posterior espera al siguiente ciclo de rotación, para que la foto y las vistas cambien a la vez. Solo cambia la foto: los colores se mantienen.
 - **Colores con significado**: el azul (`--color-rain`) se reserva para la lluvia y el naranja para el sol. Un icono es azul si la condición incluye lluvia (llovizna, lluvia, aguanieve, chubascos y tormenta, de día o de noche) y naranja si es cielo despejado o mayormente despejado de día (`weatherTone`). La predicción semanal colorea el icono y la probabilidad de lluvia (azul), y la gráfica horaria dibuja las barras de lluvia en azul. El resalte sutil de «Hoy» y de la ficha de sensación comparte los tokens `--highlight-*`.
 - **Color de las temperaturas** (`temperatureTone`, tokens `--temp-*`), igual en la card lateral, la predicción semanal, la gráfica horaria y el resumen de las noticias; se evalúa sobre el valor redondeado que se muestra y el blanco es el color por defecto: > 36° rojo, > 29° naranja, > 22° amarillo, < 12° azul, < 5° azul oscuro y < 0° morado.
+- **Escala de severidad** (`features/severity`, `windAirSeverity`, `weatherSeverity`): cinco niveles comunes a todos los indicadores con los tokens `--color-good` (verde, bajo), `--color-warning` (amarillo, moderado), `--color-accent` (naranja, alto), `--color-danger` (rojo, muy alto) y `--color-extreme` (morado, extremo). Se evalúan sobre el valor redondeado que se muestra y el nivel nunca es solo color: `Metric` y `WindReading` añaden el nivel en texto oculto para lectores de pantalla.
+  - **Regla visual**: en los niveles bajo y moderado solo se colorea el valor principal; desde el nivel alto (naranja) hay *alerta* y la ficha o el bloque añade además un fondo tenue y un borde fino con el color del nivel (mismo tratamiento que el resalte de «Hoy» y «Sensación», pero con el color de la severidad).
+  - **Viento** (km/h, escala de Beaufort de la OMM): ≤ 19 verde (fuerza 0-3), 20-38 amarillo (4-5), 39-61 naranja (6-7), 62-88 rojo (8-9) y ≥ 89 morado (10-12). `WindReading` es la única definición del bloque de viento (rosa, velocidad, dirección y rachas) y la usan la card lateral y el resumen inferior de las noticias; el nivel del bloque es el peor entre la velocidad y las rachas, y determina el color de la flecha de la rosa y la alerta. La velocidad se colorea con su propio nivel y las rachas solo cuando alcanzan el nivel de alerta. Para cambiar cómo se muestra el viento solo hay que tocar ese componente (los tamaños los fija cada contenedor con `--wind-rose-size`, `--wind-speed-size`, `--wind-detail-size` y `--wind-gap`).
+  - **Humedad relativa** (%): 30-70 verde, 20-29 y 71-100 amarillo, < 20 naranja con alerta. Es una escala de confort (el rango 30-70 % es el del RD 486/1997 para locales de trabajo), no de peligro, por eso la humedad alta nunca llega a alerta: es habitual en noches y nieblas.
+  - **Índice UV** (OMS/OMM): ≤ 2 verde, 3-5 amarillo, 6-7 naranja, 8-10 rojo y ≥ 11 morado.
+  - **PM2,5 y PM10** (µg/m³, bandas del índice europeo EAQI de la EEA): PM2,5 ≤ 15 verde, ≤ 50 amarillo, ≤ 90 naranja, ≤ 140 rojo y > 140 morado; PM10 ≤ 45 verde, ≤ 120 amarillo, ≤ 195 naranja, ≤ 270 rojo y > 270 morado.
+  - **Calidad del aire (EAQI)**: Buena y Razonable verde, Moderada amarillo, Mala naranja, Muy mala rojo y Extremadamente mala morado.
+  - Sin color: presión, nubosidad, polen y polvo (no hay umbrales oficiales fiables). La probabilidad de lluvia mantiene el azul de la lluvia.
 - **Frontend resiliente**: un error meteorológico nunca afecta al reloj.
 - **Layout y resoluciones**: `DashboardLayout.module.css` usa una cuadrícula de dos filas (hero y card lateral arriba, franja inferior a ancho completo debajo) y apila todo en vertical. Las fotos usan `background-size: cover`: conservan su proporción y solo se recortan, sin deformarse. Todas las vistas de la franja inferior comparten la altura `--forecast-content-height` para que rotar no mueva el layout. Tras cualquier cambio de layout ejecuta `npm run screenshots` (ver [Regresión visual](#regresión-visual)).
 - **Sin CORS**: en desarrollo se usa el proxy de Vite; en producción todo se sirve desde el mismo origen.
@@ -294,6 +303,7 @@ Configuración de la interfaz, leída en tiempo de ejecución. Sin caché.
 {
   "europeanAqi": 19,
   "pm25": 3.7,
+  "pm10": 5.4,
   "dust": 0,
   "uvIndex": 0,
   "pollen": { "olive": 0, "grass": 0 },
@@ -302,7 +312,7 @@ Configuración de la interfaz, leída en tiempo de ejecución. Sin caché.
 }
 ```
 
-Todas las medidas pueden ser `null`. El polen llega a `0` fuera de temporada y a `null` donde el proveedor no tiene cobertura (fuera de Europa). Si no hay datos responde `503` con `{ "error": "AIR_QUALITY_UNAVAILABLE" }`.
+Todas las medidas pueden ser `null`. `pm10` y `pm25` son concentraciones en µg/m³; `dust` (polvo sahariano) se sigue sirviendo, pero la interfaz muestra PM10, que tiene umbrales de referencia. El polen llega a `0` fuera de temporada y a `null` donde el proveedor no tiene cobertura (fuera de Europa). Si no hay datos responde `503` con `{ "error": "AIR_QUALITY_UNAVAILABLE" }`.
 
 ## Integración con Europa Press
 
@@ -331,7 +341,7 @@ Todas las medidas pueden ser `null`. El polen llega a `0` fuera de temporada y a
 
 - Geocoding: `https://geocoding-api.open-meteo.com/v1/search?name=…&countryCode=ES&language=es&count=1`.
 - Previsión: `https://api.open-meteo.com/v1/forecast` con `current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl,cloud_cover,weather_code,is_day,precipitation_probability`, `daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset` y `hourly=temperature_2m,precipitation_probability,weather_code,is_day`, con `forecast_days=7`, `forecast_hours=24` y viento en km/h.
-- Calidad del aire: `https://air-quality-api.open-meteo.com/v1/air-quality` con `current=european_aqi,pm2_5,dust,uv_index,olive_pollen,grass_pollen`.
+- Calidad del aire: `https://air-quality-api.open-meteo.com/v1/air-quality` con `current=european_aqi,pm2_5,pm10,dust,uv_index,olive_pollen,grass_pollen`.
 - Todas las respuestas se validan con Zod; un formato inesperado se trata como un fallo del proveedor. Las medidas auxiliares (viento, presión, nubosidad y toda la calidad del aire) admiten `null` sin invalidar la respuesta.
 - Uso no comercial gratuito y sin API key. Con la caché de 15 minutos el dashboard realiza ~96 peticiones diarias de previsión (cada una cuenta como ~2,1 llamadas por tener 21 variables) y ~24 de calidad del aire (caché de 1 hora): unas 225 llamadas al día, muy por debajo del límite de 10.000.
 

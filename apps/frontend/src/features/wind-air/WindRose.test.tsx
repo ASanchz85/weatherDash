@@ -34,4 +34,21 @@ describe('WindRose', () => {
     expect(screen.getByRole('img', { name: 'Dirección del viento no disponible' })).toBeInTheDocument();
     expect(screen.queryByTestId('wind-arrow')).not.toBeInTheDocument();
   });
+
+  it('marca la severidad en el SVG para colorear la flecha', () => {
+    render(<WindRose directionDegrees={90} severity="very-high" />);
+
+    expect(screen.getByRole('img')).toHaveAttribute('data-severity', 'very-high');
+    expect(screen.getByRole('img')).toHaveAttribute('data-alert');
+  });
+
+  it('no marca severidad por defecto y la flecha conserva el acento', () => {
+    render(<WindRose directionDegrees={90} />);
+
+    expect(screen.getByRole('img')).not.toHaveAttribute('data-severity');
+    expect(screen.getByTestId('wind-arrow').querySelector('polygon')).toHaveAttribute(
+      'fill',
+      'var(--severity-color, var(--color-accent))',
+    );
+  });
 });

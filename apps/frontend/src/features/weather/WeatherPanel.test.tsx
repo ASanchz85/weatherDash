@@ -36,6 +36,31 @@ describe('WeatherPanel', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
+  it('colorea la humedad y el viento según su severidad', () => {
+    const base = buildWeatherData();
+    render(
+      <WeatherPanel
+        state={{
+          status: 'ready',
+          data: { ...base, current: { ...base.current, relativeHumidity: 15, windSpeed: 65 } },
+          refreshFailed: false,
+        }}
+      />,
+    );
+
+    expect(screen.getByText('15%').closest('[data-severity]')).toHaveAttribute('data-severity', 'high');
+    expect(screen.getByText('15%').closest('[data-alert]')).not.toBeNull();
+    expect(screen.getByText('65 km/h').closest('[data-severity]')).toHaveAttribute('data-severity', 'very-high');
+  });
+
+  it('colorea sin alerta la humedad alta y el viento flojo', () => {
+    render(<WeatherPanel state={{ status: 'ready', data: buildWeatherData(), refreshFailed: false }} />);
+
+    expect(screen.getByText('72%').closest('[data-severity]')).toHaveAttribute('data-severity', 'moderate');
+    expect(screen.getByText('72%').closest('[data-alert]')).toBeNull();
+    expect(screen.getByText('13 km/h').closest('[data-severity]')).toHaveAttribute('data-severity', 'low');
+  });
+
   it('muestra la hora del amanecer y del atardecer, o un guion si no existen', () => {
     const { rerender } = render(
       <WeatherPanel state={{ status: 'ready', data: buildWeatherData(), refreshFailed: false }} />,

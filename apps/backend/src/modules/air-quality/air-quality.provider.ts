@@ -9,6 +9,7 @@ const AUTO_TIMEZONE = 'auto';
 const CURRENT_FIELDS = [
   'european_aqi',
   'pm2_5',
+  'pm10',
   'dust',
   'uv_index',
   'olive_pollen',
@@ -49,6 +50,7 @@ export function normalizeAirQuality({ current }: AirQualityResponse): AirQuality
   return {
     europeanAqi: current.european_aqi ?? null,
     pm25: current.pm2_5 ?? null,
+    pm10: current.pm10 ?? null,
     dust: current.dust ?? null,
     uvIndex: current.uv_index ?? null,
     pollen: {
