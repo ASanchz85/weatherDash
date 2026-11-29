@@ -10,7 +10,15 @@ function describe(rawDescription: string): string {
   return cleanText(rawDescription.replace(BACKLINK_PARAGRAPH, '').replace(SOURCE_FOOTER, ''));
 }
 
+// Las previas llevan la categoría «Previas NBA» y cuelgan de /previas/; el titular no sirve para detectarlas.
+const PREVIEW_CATEGORY = /^previas?\b/i;
+const PREVIEW_PATH = /^\/previas\//i;
+
+function isPreview(categories: readonly string[], link: string): boolean {
+  return categories.some((category) => PREVIEW_CATEGORY.test(cleanText(category))) || PREVIEW_PATH.test(new URL(link).pathname);
+}
+
 /** La primera categoría es la sección (Noticias, Artículos, Rumores NBA…); el resto son equipos y jugadores. */
 export function adaptNbaItems(rawItems: readonly unknown[]): ParsedNewsItem[] {
-  return adaptEnclosureItems(rawItems, { describe, pickCategory: cleanCategory });
+  return adaptEnclosureItems(rawItems, { describe, pickCategory: cleanCategory, exclude: isPreview });
 }

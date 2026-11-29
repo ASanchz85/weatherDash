@@ -2,27 +2,39 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { IN_MEMORY_DATABASE, openDatabase, type SqliteDatabase } from '../../database/database.js';
 import { buildNewsItem } from '../../test/fixtures.js';
-import { mapFeeds, NEWS_FEEDS } from './news.feeds.js';
+import { mapFeeds } from './news.feeds.js';
 import { createNewsRepository } from './news.repository.js';
 import { createNewsService } from './news.service.js';
 import type { NewsFeed, NewsProvider } from './news.types.js';
 
 const NOW = Date.UTC(2026, 10, 24, 10);
-const feedUrls: Record<NewsFeed, string> = {
+const feedUrls: Record<Exclude<NewsFeed, 'nba'>, string> = {
   national: 'https://example.com/nacional',
   international: 'https://example.com/internacional',
   economy: 'https://example.com/economia',
   markets: 'https://example.com/mercados',
   commemorations: 'https://example.com/efemerides/{MM}/{DD}',
   motorsport: 'https://example.com/motor',
-  nba: 'https://example.com/baloncesto',
 };
+const nbaEndpoints = [
+  { url: 'https://example.com/baloncesto/noticias', category: 'Noticias' },
+  { url: 'https://example.com/baloncesto/resultados', category: 'Resultados' },
+  { url: 'https://example.com/baloncesto/rumores', category: 'Rumores' },
+];
+const feedEndpoints = mapFeeds((feed) =>
+  feed === 'nba' ? nbaEndpoints : [{ url: feedUrls[feed] }],
+);
 
 const databases: SqliteDatabase[] = [];
 
 /** Primer segmento de la ruta de la URL de un feed. */
 function slugOf(url: string): string {
   return new URL(url).pathname.split('/')[1] ?? '';
+}
+
+/** Último segmento de la ruta; distingue las secciones de un mismo feed. */
+function slugOfSection(url: string): string {
+  return new URL(url).pathname.split('/').at(-1) ?? '';
 }
 
 function setup(fetchFeed: NewsProvider['fetchFeed'], logger = { warn: vi.fn() }, rotationSize = 8) {
@@ -33,7 +45,7 @@ function setup(fetchFeed: NewsProvider['fetchFeed'], logger = { warn: vi.fn() },
   const service = createNewsService({
     providers: mapFeeds(() => provider),
     repository,
-    feedUrls,
+    feedEndpoints,
     rotationSize,
     timeZone: 'Europe/Madrid',
     logger,
@@ -106,7 +118,7 @@ describe('createNewsService', () => {
 
     await Promise.all([service.refresh(), service.refresh()]);
 
-    expect(fetchFeed).toHaveBeenCalledTimes(NEWS_FEEDS.length);
+    expect(fetchFeed).toHaveBeenCalledTimes(Object.values(feedEndpoints).flat().length);
   });
 
   it('consulta cada feed con su propio proveedor', async () => {
@@ -128,7 +140,7 @@ describe('createNewsService', () => {
         nba,
       },
       repository: createNewsRepository(db),
-      feedUrls,
+      feedEndpoints,
       rotationSize: 8,
       timeZone: 'Europe/Madrid',
       now: () => NOW,
@@ -140,7 +152,72 @@ describe('createNewsService', () => {
     expect(expansion.fetchFeed.mock.calls.map(([url]) => url)).toEqual([feedUrls.economy, feedUrls.markets]);
     expect(wikipedia.fetchFeed.mock.calls.map(([url]) => url)).toEqual([feedUrls.commemorations]);
     expect(motorsport.fetchFeed.mock.calls.map(([url]) => url)).toEqual([feedUrls.motorsport]);
-    expect(nba.fetchFeed.mock.calls.map(([url]) => url)).toEqual([feedUrls.nba]);
+    expect(nba.fetchFeed.mock.calls.map(([url]) => url)).toEqual(nbaEndpoints.map(({ url }) => url));
+  });
+
+  describe('feed con varios endpoints (nba)', () => {
+    const publishedAt = Date.UTC(2026, 10, 24, 8);
+
+    it('guarda las tres secciones en el mismo feed con su categoría cerrada, sea cual sea la del proveedor', async () => {
+      const { db, service } = setup(async (url) =>
+        url.startsWith('https://example.com/baloncesto/')
+          ? [buildNewsItem(slugOfSection(url), { publishedAt, category: 'Pospartidos NBA' })]
+          : [],
+      );
+
+      await service.refresh();
+
+      expect(db.prepare("SELECT category, title FROM news WHERE feed = 'nba' ORDER BY id").all()).toEqual([
+        { category: 'Noticias', title: 'Titular noticias' },
+        { category: 'Resultados', title: 'Titular resultados' },
+        { category: 'Rumores', title: 'Titular rumores' },
+      ]);
+    });
+
+    it('si una sección falla se guardan las otras y queda registrada', async () => {
+      const { db, service, logger } = setup(async (url) => {
+        if (url.endsWith('/resultados')) throw new Error('caído');
+        return url.startsWith('https://example.com/baloncesto/') ? [buildNewsItem(slugOfSection(url), { publishedAt })] : [];
+      });
+
+      await service.refresh();
+
+      expect(db.prepare("SELECT category FROM news WHERE feed = 'nba' ORDER BY id").pluck().all()).toEqual([
+        'Noticias',
+        'Rumores',
+      ]);
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.objectContaining({ feed: 'nba', url: 'https://example.com/baloncesto/resultados' }),
+        expect.any(String),
+      );
+    });
+
+    it('un enlace repetido entre secciones conserva la del primer endpoint', async () => {
+      const { db, service } = setup(async (url) =>
+        url.startsWith('https://example.com/baloncesto/') ? [buildNewsItem('mismo', { publishedAt })] : [],
+      );
+
+      await service.refresh();
+
+      expect(db.prepare("SELECT category FROM news WHERE feed = 'nba'").pluck().all()).toEqual(['Noticias']);
+    });
+
+    it('aplica la retención a las noticias de todas las secciones', async () => {
+      const { db, service } = setup(async (url) =>
+        url.endsWith('/rumores')
+          ? [buildNewsItem('viejo', { publishedAt: Date.UTC(2026, 10, 20, 8) })]
+          : url.startsWith('https://example.com/baloncesto/')
+            ? [buildNewsItem(slugOfSection(url), { publishedAt })]
+            : [],
+      );
+
+      await service.refresh();
+
+      expect(db.prepare("SELECT category FROM news WHERE feed = 'nba' ORDER BY id").pluck().all()).toEqual([
+        'Noticias',
+        'Resultados',
+      ]);
+    });
   });
 
   it('entrega la rotación con fechas ISO', async () => {

@@ -1,14 +1,20 @@
 import type { ServiceLogger } from '../../shared/service-logger.js';
-import { isDailyFeed } from './news.feeds.js';
+import { isDailyFeed, type ResolvedFeedEndpoint } from './news.feeds.js';
 import type { NewsRepository } from './news.repository.js';
 import { startOfDay, startOfPreviousDay } from './news.retention.js';
-import { NEWS_FEEDS, type NewsFeed, type NewsProvider, type NewsRotation } from './news.types.js';
+import {
+  NEWS_FEEDS,
+  type NewsFeed,
+  type NewsProvider,
+  type NewsRotation,
+  type ParsedNewsItem,
+} from './news.types.js';
 
 export interface NewsServiceOptions {
   /** Proveedor que sabe leer el RSS de cada feed. */
   providers: Record<NewsFeed, NewsProvider>;
   repository: NewsRepository;
-  feedUrls: Record<NewsFeed, string>;
+  feedEndpoints: Record<NewsFeed, readonly ResolvedFeedEndpoint[]>;
   /** Máximo de noticias que se entregan en cada rotación de un feed. */
   rotationSize: number;
   /** Zona horaria que define qué es «hoy» y «ayer». */
@@ -28,7 +34,7 @@ export interface NewsService {
 export function createNewsService({
   providers,
   repository,
-  feedUrls,
+  feedEndpoints,
   rotationSize,
   timeZone,
   logger,
@@ -44,15 +50,22 @@ export function createNewsService({
     repository.deleteOlderThan(cutoff, feed);
     if (isDaily && repository.hasItemsSince(feed, todayStart)) return;
 
-    try {
-      const items = await providers[feed].fetchFeed(feedUrls[feed]);
-      repository.saveItems(
-        feed,
-        items.filter((item) => item.publishedAt >= cutoff),
-      );
-    } catch (error) {
-      logger?.warn({ err: error, feed }, 'No se pudo actualizar el feed de noticias');
-    }
+    const results = await Promise.allSettled(
+      feedEndpoints[feed].map(async ({ url, category }): Promise<ParsedNewsItem[]> => {
+        try {
+          const items = await providers[feed].fetchFeed(url);
+          return category === undefined ? items : items.map((item) => ({ ...item, category }));
+        } catch (error) {
+          logger?.warn({ err: error, feed, url }, 'No se pudo actualizar el feed de noticias');
+          throw error;
+        }
+      }),
+    );
+    const items = results.flatMap((result) => (result.status === 'fulfilled' ? result.value : []));
+    repository.saveItems(
+      feed,
+      items.filter((item) => item.publishedAt >= cutoff),
+    );
   }
 
   /** Un feed no se consulta dos veces a la vez, aunque lo pidan el refresco periódico y el diario. */

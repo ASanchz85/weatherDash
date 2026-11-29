@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  feedEndpoints,
   isDailyFeed,
   isNewsFeed,
   mapFeeds,
@@ -12,18 +13,27 @@ import {
 const KNOWN_SOURCES: readonly NewsSource[] = ['europa-press', 'expansion', 'commemorations', 'motorsport', 'nba'];
 
 describe('registro de feeds de noticias', () => {
-  const definitions = NEWS_FEEDS.map((feed) => ({ feed, ...NEWS_FEED_DEFINITIONS[feed] }));
+  const definitions = NEWS_FEEDS.map((feed) => ({ feed, ...NEWS_FEED_DEFINITIONS[feed], endpoints: feedEndpoints(feed) }));
+  const endpoints = definitions.flatMap(({ feed, endpoints }) => endpoints.map((endpoint) => ({ feed, ...endpoint })));
 
-  it('cada feed declara una fuente conocida y una URL por defecto v\u00e1lida', () => {
-    definitions.forEach(({ source, defaultUrl }) => {
+  it('cada feed declara una fuente conocida y al menos un endpoint con URL por defecto v\u00e1lida', () => {
+    definitions.forEach(({ source, endpoints }) => {
       expect(KNOWN_SOURCES).toContain(source);
-      expect(() => new URL(defaultUrl)).not.toThrow();
+      expect(endpoints.length).toBeGreaterThan(0);
     });
+    endpoints.forEach(({ defaultUrl }) => expect(() => new URL(defaultUrl)).not.toThrow());
   });
 
-  it('las variables de entorno siguen el patr\u00f3n NEWS_FEED_<ID>_URL y no se repiten', () => {
-    definitions.forEach(({ feed, envVar }) => expect(envVar).toBe(`NEWS_FEED_${feed.toUpperCase()}_URL`));
-    expect(new Set(definitions.map(({ envVar }) => envVar)).size).toBe(definitions.length);
+  it('las variables de entorno siguen el patr\u00f3n NEWS_FEED_<ID>[_<SECCI\u00d3N>]_URL y no se repiten', () => {
+    endpoints.forEach(({ feed, envVar }) => expect(envVar).toMatch(new RegExp(`^NEWS_FEED_${feed.toUpperCase()}(_[A-Z]+)?_URL$`)));
+    expect(new Set(endpoints.map(({ envVar }) => envVar)).size).toBe(endpoints.length);
+  });
+
+  it('los feeds con varios endpoints fijan una categor\u00eda cerrada en cada uno', () => {
+    definitions
+      .filter(({ endpoints }) => endpoints.length > 1)
+      .forEach(({ endpoints }) => endpoints.forEach(({ category }) => expect(category).toBeTruthy()));
+    expect(feedEndpoints('nba').map(({ category }) => category)).toEqual(['Noticias', 'Resultados', 'Rumores']);
   });
 
   it('solo las efem\u00e9rides son un feed diario', () => {

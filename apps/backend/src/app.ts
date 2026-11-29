@@ -93,7 +93,7 @@ export async function buildApp({
     const newsService = createNewsService({
       providers: news.providers,
       repository: news.repository,
-      feedUrls: news.config.feedUrls,
+      feedEndpoints: news.config.feedEndpoints,
       rotationSize: news.config.rotationSize,
       timeZone: weatherConfig.timezone ?? NEWS_DEFAULT_TIME_ZONE,
       logger: app.log,
