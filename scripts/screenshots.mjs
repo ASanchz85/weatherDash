@@ -234,7 +234,12 @@ async function measureLayout({ heroSelector, dashboardSelector }) {
     innerHeight: window.innerHeight,
     scrollHeight: root.scrollHeight,
     scrollWidth: root.scrollWidth,
-    hero: { rect: box(heroRect), theme: hero.getAttribute('data-theme'), layers },
+    hero: {
+      rect: box(heroRect),
+      theme: hero.getAttribute('data-theme'),
+      variant: hero.getAttribute('data-variant'),
+      layers,
+    },
     sections,
   };
 }
@@ -277,7 +282,8 @@ function evaluate(metrics) {
   }
 
   const crops = [];
-  if (metrics.hero.layers.length === 0) problems.push('el hero no tiene imagen de fondo');
+  // El hero de partido pinta su propio fondo de colores y no lleva foto.
+  if (metrics.hero.layers.length === 0 && metrics.hero.variant !== 'game') problems.push('el hero no tiene imagen de fondo');
   for (const layer of metrics.hero.layers) {
     if (layer.backgroundSize !== 'cover') {
       problems.push(`background-size de la imagen «${layer.name}» es «${layer.backgroundSize}», debe ser cover`);

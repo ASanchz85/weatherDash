@@ -105,12 +105,32 @@ describe('openDatabase', () => {
     legacy
       .prepare("INSERT INTO snapshots (resource, payload, fetched_at) VALUES ('weather', '{}', 1), ('air-quality', '{}', 1)")
       .run();
+    // Se deshace la migración 7 para simular una base de datos creada en la versión 5.
+    legacy.exec('ALTER TABLE news DROP COLUMN payload');
     legacy.pragma('user_version = 5');
     legacy.close();
 
     const db = openDatabase(path);
 
     expect(db.prepare('SELECT resource FROM snapshots').pluck().all()).toEqual(['weather']);
+    expect(db.pragma('user_version', { simple: true })).toBe(SCHEMA_VERSION);
+    db.close();
+  });
+
+  it('al migrar desde la versión 6 añade la columna de detalle de partido y conserva las noticias', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'weatherdash-'));
+    directories.push(directory);
+    const path = join(directory, 'db.sqlite');
+
+    const legacy = openDatabase(path);
+    legacy.prepare(INSERT_NEWS).run('nba', 'https://nba');
+    legacy.exec('ALTER TABLE news DROP COLUMN payload');
+    legacy.pragma('user_version = 6');
+    legacy.close();
+
+    const db = openDatabase(path);
+
+    expect(db.prepare('SELECT feed, payload FROM news').all()).toEqual([{ feed: 'nba', payload: null }]);
     expect(db.pragma('user_version', { simple: true })).toBe(SCHEMA_VERSION);
     db.close();
   });

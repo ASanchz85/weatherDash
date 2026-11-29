@@ -35,17 +35,64 @@ export const NEWS_CYCLE_ORDER = [
   'commemorations',
 ] as const satisfies readonly NewsFeedId[];
 
+export interface GamePlayerStat {
+  label: string;
+  value: number;
+}
+
+/** Jugador más destacado de un equipo; `stats` trae de una a tres estadísticas, la principal primero. */
+export interface GamePlayer {
+  name: string;
+  headshot: string | null;
+  jersey: string | null;
+  position: string | null;
+  rating: number;
+  stats: GamePlayerStat[];
+}
+
+export interface GameTeamStats {
+  rebounds: number | null;
+  assists: number | null;
+  /** Porcentajes de 0 a 100. */
+  fieldGoalPct: number | null;
+  threePointPct: number | null;
+}
+
+export interface GameTeam {
+  abbreviation: string;
+  name: string;
+  logo: string | null;
+  /** Hexadecimal de seis dígitos, sin `#`. */
+  color: string | null;
+  alternateColor: string | null;
+  score: number;
+  winner: boolean;
+  stats: GameTeamStats;
+  leader: GamePlayer | null;
+}
+
+/** Partido finalizado; `teams` va en orden visitante, local. */
+export interface GameResult {
+  overtimes: number;
+  teams: [GameTeam, GameTeam];
+}
+
 export interface NewsItem {
   id: number;
   title: string;
   description: string;
-  /** Foto ya en la resolución que se muestra en el hero. */
+  /** Foto ya en la resolución que se muestra en el hero; vacía en los resultados de partidos. */
   imageUrl: string;
   /** Fecha de publicación en formato ISO. */
   publishedAt: string;
   /** Categoría publicada por el proveedor. */
   category: string;
+  /** Presente cuando el elemento es el resultado de un partido en lugar de un artículo. */
+  game?: GameResult;
 }
+
+/** Proveedor de los resultados de partidos; firma su pie de foto en lugar del proveedor del feed. */
+export const GAME_RESULTS_SOURCE = 'ESPN';
 
 export interface NewsRotation {
   feed: NewsFeedId;

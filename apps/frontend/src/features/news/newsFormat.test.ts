@@ -1,6 +1,24 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatPublishedAt, splitCommemorationDate } from './newsFormat';
+import { formatCount, formatGameStatus, formatPercent, formatPublishedAt, splitCommemorationDate } from './newsFormat';
+
+describe('formatGameStatus', () => {
+  it('indica las prórrogas solo si las hubo', () => {
+    expect(formatGameStatus(0)).toBe('Final');
+    expect(formatGameStatus(1)).toBe('Final · Prórroga');
+    expect(formatGameStatus(3)).toBe('Final · 3 prórrogas');
+  });
+});
+
+describe('formatCount y formatPercent', () => {
+  it('redondean el porcentaje y marcan con un guión lo que falta', () => {
+    expect(formatCount(52)).toBe('52');
+    expect(formatPercent(51.2)).toBe('51%');
+    expect(formatPercent(47.5)).toBe('48%');
+    expect(formatCount(null)).toBe('–');
+    expect(formatPercent(null)).toBe('–');
+  });
+});
 
 describe('splitCommemorationDate', () => {
   it('separa el día y el mes del año', () => {

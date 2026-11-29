@@ -8,7 +8,7 @@ Dashboard personal de uso local, pensado para permanecer abierto en una pantalla
 - Predicción de 7 días (hoy + 6) y gráfica de las próximas 24 horas (temperatura y probabilidad de lluvia) en una franja inferior a ancho completo.
 - Fase lunar (icono y frase como «Luna gibosa menguante · 97 %») en la parte inferior del panel principal, calculada en el navegador con un algoritmo astronómico (sin red ni base de datos).
 - Una sección de efemérides («Tal día como hoy…») con el mismo formato y reglas que las noticias, obtenida de la API «On this day» de Wikipedia y solo con eventos que tienen fotografía.
-- Dos secciones temáticas, **Motor** (Motorsport.com) y **NBA** (NBAManiacs), con el mismo formato, rotación y vídeo de transición que el resto de noticias; van entre dos bloques de efemérides.
+- Dos secciones temáticas, **Motor** (Motorsport.com) y **NBA** (NBAManiacs y ESPN), con el mismo formato, rotación y vídeo de transición que el resto de noticias; van entre dos bloques de efemérides. En NBA, los resultados de la jornada (ESPN) tienen un hero propio con marcador, estadísticas de equipo y líder de cada uno.
 
 La card lateral y la franja inferior **alternan sus vistas** cada 5 minutos (configurable) con un fundido suave:
 
@@ -129,7 +129,8 @@ El backend lee el fichero `.env` de la raíz del repositorio (ver `.env.example`
 | `NEWS_FEED_COMMEMORATIONS_URL`   | API «On this day» de es.wikipedia.org | Efemérides del día. `{MM}` y `{DD}` se sustituyen por el mes y el día locales. |
 | `NEWS_FEED_MOTORSPORT_URL`       | Motorsport.com `rss/all/news` | RSS de la rotación Motor.                                          |
 | `NEWS_FEED_NBA_NEWS_URL`         | NBAManiacs `noticias/feed`    | RSS de la sección NBA «Noticias».                                    |
-| `NEWS_FEED_NBA_RESULTS_URL`      | NBAManiacs `pospartidos/feed` | RSS de la sección NBA «Resultados».                                  |
+| `NEWS_FEED_NBA_RESULTS_URL`      | ESPN `scoreboard` (NBA)       | Scoreboard JSON de la sección NBA «Resultados» (sin clave de API).    |
+| `NEWS_NBA_RESULTS_WINDOWS`       | `daily 00:00-09:00; sat,sun 17:00-24:00` | Ventanas horarias en que se consulta ESPN, como máximo cada hora; `always` las desactiva. |
 | `NEWS_FEED_NBA_RUMORS_URL`       | NBAManiacs `rumores-nba/feed` | RSS de la sección NBA «Rumores».                                     |
 | `NEWS_REFRESH_INTERVAL`          | `3600000`       | Cada cuánto consulta el backend los siete feeds en ms (1 hora); mínimo 60000. Las efemérides solo se piden si aún no hay las de hoy. El timeout es `WEATHER_REQUEST_TIMEOUT`. |
 | `NEWS_ROTATION_SIZE`             | `5`             | Noticias de cada rotación de un feed (1-20): las que el backend elige de la base de datos y las que caben en la lista lateral. |
@@ -330,7 +331,16 @@ Todas las medidas pueden ser `null`. `pm10` y `pm25` son concentraciones en µg/
 
 - Los feeds Motor (`https://es.motorsport.com/rss/all/news/`) y NBA son RSS 2.0 con la foto en `enclosure` y varias `<category>` por ítem. Los adapta `modules/news/motorsport/` y `modules/news/nba/` sobre `news.enclosure.ts`, que toma como foto el primer `enclosure` de tipo imagen (NBAManiacs añade también vídeos), descarta la noticia si no hay ninguno y descarta los enlaces repetidos.
 - **Motor**: la categoría es la última (la serie: MotoGP, Fórmula 1…; la primera es el circuito), el enlace se guarda sin los parámetros `utm_*` y la descripción se limpia de «Sigue leyendo» y de los bloques de enlaces relacionados («Recuerda:», «Apunta:»…) y se recorta hasta la última frase completa, porque el feed la corta a mitad de frase.
-- **NBA**: no se guardan las previas de partidos (categoría «Previas NBA» o ruta `/previas/`); los tres feeds de sección no las publican, pero el feed general `…/feed/` sí. Un único feed `nba` alimentado por tres endpoints de NBAManiacs (`noticias/feed`, `pospartidos/feed` y `rumores-nba/feed`). La categoría guardada es la del endpoint, cerrada a «Noticias», «Resultados» o «Rumores», sea cual sea la que publique el XML (sección, equipos y jugadores). De la descripción se quitan la miniatura, el enlace de vuelta al artículo («La entrada … se publicó primero en…») y la firma «Source:». Si un enlace sale en varias secciones se conserva el del primer endpoint, y un endpoint caído no impide guardar los otros. La retención es la de siempre (hoy y ayer), por lo que «Rumores» puede quedar vacío si no hay publicaciones recientes.
+- **NBA**: no se guardan las previas de partidos (categoría «Previas NBA» o ruta `/previas/`); los tres feeds de sección no las publican, pero el feed general `…/feed/` sí. Un único feed `nba` alimentado por tres endpoints: `noticias/feed` y `rumores-nba/feed` de NBAManiacs (RSS) y el scoreboard de ESPN para «Resultados» (ver abajo). La categoría guardada es la del endpoint, cerrada a «Noticias», «Resultados» o «Rumores», sea cual sea la que publique el XML (sección, equipos y jugadores). De la descripción se quitan la miniatura, el enlace de vuelta al artículo («La entrada … se publicó primero en…») y la firma «Source:». Si un enlace sale en varias secciones se conserva el del primer endpoint, y un endpoint caído no impide guardar los otros. La retención es la de siempre (hoy y ayer), por lo que «Rumores» puede quedar vacío si no hay publicaciones recientes.
+
+### Resultados NBA (ESPN)
+
+- El endpoint de «Resultados» es `https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard` (JSON, sin clave). Lo lee `modules/news/espn-nba/` (`espn.schema.ts` con Zod, `espn.mapper.ts` y `espn.provider.ts`); un endpoint puede declarar su propio proveedor (`source`), por eso los proveedores se indexan por fuente y no por feed.
+- Solo se guardan los partidos finalizados (`status.type.state === 'post'`), uno por elemento: el título es `Magic 116 – 91 Wizards` (visitante primero), la categoría es «Resultados» y el detalle estructurado (equipos, marcador, REB, AST, % de tiro y el líder por `rating`) se guarda como JSON en `news.payload`. El recap en inglés de ESPN no se usa. Un evento con formato inesperado se descarta sin afectar a los demás.
+- Al volver a recibir un partido se actualiza, conservando si ya se mostró. Solo se conserva la jornada más reciente (fecha en Nueva York).
+- **Cuándo se consulta**: solo dentro de las ventanas de `NEWS_NBA_RESULTS_WINDOWS` (hora de las noticias, Europe/Madrid por defecto) y como máximo una vez cada 55 minutos, de modo que con el refresco horario por defecto se consulta cada hora. Por defecto: todos los días de 00:00 a 09:00 (partidos de noche; la última consulta cae entre las 08:00 y las 09:00) y sábados y domingos de 17:00 a 24:00 (partidos de tarde). Fuera de ellas solo hay una consulta de recuperación por arranque, y únicamente si no hay resultados guardados.
+- **Rotación**: en el feed `nba` los resultados van antes que las noticias, con un máximo del 60 % de la rotación (3 de 5 por defecto) mientras haya noticias con que completarla.
+- **Hero**: `GameResultHero` dibuja cuatro cuadrantes sobre un fondo con el color de cada equipo: arriba logo, marcador y REB/AST/TC (y 3P en pantallas anchas) con el mejor valor resaltado; abajo el líder de cada equipo con sus estadísticas y la insignia MVP para el de mayor `rating`.
 
 ## Añadir un feed de noticias
 

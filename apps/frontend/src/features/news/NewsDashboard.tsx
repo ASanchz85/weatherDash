@@ -4,6 +4,7 @@ import { RotatingView } from '../rotation/RotatingView';
 import type { ActiveNews } from '../rotation/useDashboardCycle';
 import type { WeatherState } from '../dashboard/useDashboardData';
 import { CommemorationHero } from './CommemorationHero';
+import { GameResultHero } from './GameResultHero';
 import { NewsHero } from './NewsHero';
 import styles from './NewsDashboard.module.css';
 import { NewsSidePanel } from './NewsSidePanel';
@@ -21,7 +22,7 @@ export function NewsDashboard({ news, weather }: NewsDashboardProps) {
   // Cada noticia es una vista: al cambiar de noticia la foto y el texto se funden juntos.
   const heroViews = rotation.items.map((item) => ({
     id: String(item.id),
-    content: <Hero item={item} source={source} />,
+    content: item.game ? <GameResultHero item={{ ...item, game: item.game }} /> : <Hero item={item} source={source} />,
   }));
 
   return (

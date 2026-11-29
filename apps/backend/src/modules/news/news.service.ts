@@ -1,7 +1,8 @@
 import type { ServiceLogger } from '../../shared/service-logger.js';
-import { isDailyFeed, type ResolvedFeedEndpoint } from './news.feeds.js';
+import { endpointSource, isDailyFeed, type NewsSource, type ResolvedFeedEndpoint } from './news.feeds.js';
 import type { NewsRepository } from './news.repository.js';
 import { startOfDay, startOfPreviousDay } from './news.retention.js';
+import { isWithinWindows } from './news.schedule.js';
 import {
   NEWS_FEEDS,
   type NewsFeed,
@@ -10,9 +11,12 @@ import {
   type ParsedNewsItem,
 } from './news.types.js';
 
+/** Proporción máxima de partidos en cada rotación: 3 de cada 5 con el tamaño por defecto. */
+const GAME_SHARE_PER_ROTATION = 0.6;
+
 export interface NewsServiceOptions {
-  /** Proveedor que sabe leer el RSS de cada feed. */
-  providers: Record<NewsFeed, NewsProvider>;
+  /** Proveedor que sabe leer cada tipo de endpoint. */
+  providers: Record<NewsSource, NewsProvider>;
   repository: NewsRepository;
   feedEndpoints: Record<NewsFeed, readonly ResolvedFeedEndpoint[]>;
   /** Máximo de noticias que se entregan en cada rotación de un feed. */
@@ -42,6 +46,21 @@ export function createNewsService({
 }: NewsServiceOptions): NewsService {
   let pending: Promise<void> | null = null;
   const feedsInFlight = new Map<NewsFeed, Promise<void>>();
+  const lastFetchedAt = new Map<string, number>();
+  const catchUpTried = new Set<string>();
+  const gameCap = Math.ceil(rotationSize * GAME_SHARE_PER_ROTATION);
+
+  /** Un endpoint con ventanas solo se consulta dentro de ellas y con un mínimo entre consultas; fuera, una única vez por arranque si no hay partidos guardados. */
+  function mayFetch(feed: NewsFeed, { url, schedule }: ResolvedFeedEndpoint): boolean {
+    if (!schedule) return true;
+    const instant = now();
+    const last = lastFetchedAt.get(url);
+    if (last !== undefined && instant - last < schedule.minIntervalMs) return false;
+    if (isWithinWindows(instant, timeZone, schedule.windows)) return true;
+    if (catchUpTried.has(url) || repository.hasGames(feed)) return false;
+    catchUpTried.add(url);
+    return true;
+  }
 
   async function refreshFeedOnce(feed: NewsFeed): Promise<void> {
     const todayStart = startOfDay(now(), timeZone);
@@ -51,21 +70,31 @@ export function createNewsService({
     if (isDaily && repository.hasItemsSince(feed, todayStart)) return;
 
     const results = await Promise.allSettled(
-      feedEndpoints[feed].map(async ({ url, category }): Promise<ParsedNewsItem[]> => {
-        try {
-          const items = await providers[feed].fetchFeed(url);
-          return category === undefined ? items : items.map((item) => ({ ...item, category }));
-        } catch (error) {
-          logger?.warn({ err: error, feed, url }, 'No se pudo actualizar el feed de noticias');
-          throw error;
-        }
-      }),
+      feedEndpoints[feed]
+        .filter((endpoint) => mayFetch(feed, endpoint))
+        .map(async (endpoint): Promise<ParsedNewsItem[]> => {
+          const { url, category } = endpoint;
+          try {
+            const items = await providers[endpointSource(feed, endpoint)].fetchFeed(url);
+            lastFetchedAt.set(url, now());
+            return category === undefined ? items : items.map((item) => ({ ...item, category }));
+          } catch (error) {
+            logger?.warn({ err: error, feed, url }, 'No se pudo actualizar el feed de noticias');
+            throw error;
+          }
+        }),
     );
-    const items = results.flatMap((result) => (result.status === 'fulfilled' ? result.value : []));
-    repository.saveItems(
-      feed,
-      items.filter((item) => item.publishedAt >= cutoff),
+    const items = results
+      .flatMap((result) => (result.status === 'fulfilled' ? result.value : []))
+      .filter((item) => item.publishedAt >= cutoff);
+    repository.saveItems(feed, items);
+
+    // Los resultados solo valen de la jornada más reciente.
+    const latestGameDay = items.reduce<string | null>(
+      (latest, { game }) => (game && (latest === null || game.gameDay > latest) ? game.gameDay : latest),
+      null,
     );
+    if (latestGameDay !== null) repository.deleteGamesBefore(feed, latestGameDay);
   }
 
   /** Un feed no se consulta dos veces a la vez, aunque lo pidan el refresco periódico y el diario. */
@@ -97,7 +126,7 @@ export function createNewsService({
     },
     nextRotation(feed) {
       const sinceMs = isDailyFeed(feed) ? startOfDay(now(), timeZone) : undefined;
-      const items = repository.takeNextBatch(feed, rotationSize, sinceMs).map((item) => ({
+      const items = repository.takeNextBatch(feed, rotationSize, sinceMs, gameCap).map((item) => ({
         id: item.id,
         title: item.title,
         link: item.link,
@@ -106,6 +135,7 @@ export function createNewsService({
         guid: item.guid,
         publishedAt: new Date(item.publishedAt).toISOString(),
         category: item.category,
+        ...(item.game && { game: item.game }),
       }));
       return { feed, size: rotationSize, items };
     },

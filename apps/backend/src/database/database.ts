@@ -88,6 +88,8 @@ const MIGRATIONS: readonly string[] = [
    CREATE INDEX news_feed_pub_date ON news (feed, pub_date DESC)`,
   // El modelo de calidad del aire añade pm10: el snapshot guardado no lo trae y se vuelve a pedir al proveedor.
   `DELETE FROM snapshots WHERE resource = 'air-quality'`,
+  // Los resultados de partidos guardan su detalle estructurado como JSON junto a la noticia.
+  `ALTER TABLE news ADD COLUMN payload TEXT`,
 ];
 
 /** Versión del esquema que deja aplicada la última migración. */

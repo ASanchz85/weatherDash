@@ -1,0 +1,197 @@
+.game {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1.25fr) minmax(0, 1fr);
+  column-gap: clamp(28px, 7cqi, 110px);
+  row-gap: clamp(12px, 2.4cqi, 36px);
+  text-shadow: 0 2px 14px rgb(0 0 0 / 0.5);
+}
+
+/* Cada mitad del fondo lleva el color de su equipo, de modo que el líder queda ligado visualmente a él */
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, transparent 35%, rgb(8 11 18 / 0.55) 100%),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--away-color) 62%, #0b0f17) 0%,
+      color-mix(in srgb, var(--away-color) 28%, #0b0f17) 50%,
+      color-mix(in srgb, var(--home-color) 28%, #0b0f17) 50%,
+      color-mix(in srgb, var(--home-color) 62%, #0b0f17) 100%
+    );
+}
+
+.team {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(10px, 2.2cqi, 32px);
+  min-width: 0;
+}
+
+/* Logo en el borde exterior y marcador junto al eje central, de modo que ambos marcadores quedan enfrentados */
+.identity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(8px, 2cqi, 28px);
+}
+
+.team[data-side='home'] .identity {
+  flex-direction: row-reverse;
+}
+
+.logo,
+.logoFallback {
+  flex: none;
+  width: clamp(56px, 15cqi, 210px);
+  height: clamp(56px, 15cqi, 210px);
+  object-fit: contain;
+  filter: drop-shadow(0 4px 14px rgb(0 0 0 / 0.4));
+}
+
+.logoFallback {
+  display: grid;
+  place-items: center;
+  font-size: clamp(1.2rem, 4.5cqi, 3.4rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.score {
+  margin: 0;
+  font-size: clamp(2.8rem, 11.5cqi, 9.5rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* El perdedor se atenúa: el ganador se lee sin necesidad de texto */
+.team[data-winner='false'] .score {
+  color: rgb(242 244 248 / 0.55);
+}
+
+.player {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 2cqi, 28px);
+  min-width: 0;
+  padding: clamp(10px, 1.8cqi, 26px);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: rgb(8 11 18 / 0.42);
+}
+
+.player[data-side='home'] {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+
+.player[data-empty='true'] {
+  visibility: hidden;
+}
+
+.photo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: clamp(56px, 12cqi, 170px);
+  height: clamp(56px, 12cqi, 170px);
+  overflow: hidden;
+  border: clamp(2px, 0.35cqi, 5px) solid var(--team-color);
+  border-radius: 50%;
+  background: rgb(8 11 18 / 0.55);
+}
+
+.headshot {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+.photoFallback {
+  font-size: clamp(1rem, 3cqi, 2.2rem);
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.playerBody {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4px, 0.9cqi, 12px);
+  min-width: 0;
+  flex: 1;
+}
+
+.playerName {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6em;
+  margin: 0;
+  font-size: clamp(0.95rem, 2.3cqi, 1.9rem);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.player[data-side='home'] .playerName {
+  flex-direction: row-reverse;
+}
+
+.playerNameText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mvp {
+  flex: none;
+  font-size: 0.6em;
+  letter-spacing: 0.08em;
+  color: var(--color-accent);
+}
+
+.playerMeta {
+  margin: 0;
+  font-size: clamp(0.7rem, 1.45cqi, 1.1rem);
+  letter-spacing: 0.06em;
+  color: var(--color-text-muted);
+}
+
+/* Eje central: etiqueta de estado arriba y una línea que se desvanece hacia abajo */
+.spine {
+  position: absolute;
+  inset: 0 auto 0 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(6px, 1cqi, 14px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.spine::after {
+  content: '';
+  flex: 1;
+  width: 1px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0));
+}
+
+.status {
+  margin: 0;
+  padding: 0.25em 0.9em;
+  border-radius: var(--radius-pill);
+  background: rgb(8 11 18 / 0.7);
+  font-size: clamp(0.7rem, 1.5cqi, 1.15rem);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--color-accent);
+}

@@ -1,5 +1,13 @@
 import { newsRotationEndpoint } from '../config';
-import { NEWS_FEED_IDS, type NewsFeedId, type NewsItem, type NewsRotation } from '../types/news';
+import {
+  NEWS_FEED_IDS,
+  type GamePlayer,
+  type GameResult,
+  type GameTeam,
+  type NewsFeedId,
+  type NewsItem,
+  type NewsRotation,
+} from '../types/news';
 
 export class NewsApiError extends Error {
   override readonly name = 'NewsApiError';
@@ -16,9 +24,60 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
+function invalidGame(): never {
+  throw new NewsApiError('Resultado de partido con formato inesperado');
+}
+
+const text = (value: unknown): string => (typeof value === 'string' ? value : invalidGame());
+const nullableText = (value: unknown): string | null => (value === null ? null : text(value));
+const finite = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : invalidGame());
+const nullableFinite = (value: unknown): number | null => (value === null ? null : finite(value));
+
+function parsePlayer(value: unknown): GamePlayer {
+  if (!isRecord(value) || !Array.isArray(value.stats)) return invalidGame();
+  return {
+    name: text(value.name),
+    headshot: nullableText(value.headshot),
+    jersey: nullableText(value.jersey),
+    position: nullableText(value.position),
+    rating: finite(value.rating),
+    stats: value.stats.map((stat: unknown) => {
+      if (!isRecord(stat)) return invalidGame();
+      return { label: text(stat.label), value: finite(stat.value) };
+    }),
+  };
+}
+
+function parseTeam(value: unknown): GameTeam {
+  if (!isRecord(value) || !isRecord(value.stats) || typeof value.winner !== 'boolean') return invalidGame();
+  const { stats } = value;
+  return {
+    abbreviation: text(value.abbreviation),
+    name: text(value.name),
+    logo: nullableText(value.logo),
+    color: nullableText(value.color),
+    alternateColor: nullableText(value.alternateColor),
+    score: finite(value.score),
+    winner: value.winner,
+    stats: {
+      rebounds: nullableFinite(stats.rebounds),
+      assists: nullableFinite(stats.assists),
+      fieldGoalPct: nullableFinite(stats.fieldGoalPct),
+      threePointPct: nullableFinite(stats.threePointPct),
+    },
+    leader: value.leader === null ? null : parsePlayer(value.leader),
+  };
+}
+
+function parseGame(value: unknown): GameResult {
+  if (!isRecord(value) || !Array.isArray(value.teams) || value.teams.length !== 2) return invalidGame();
+  const [away, home] = value.teams as [unknown, unknown];
+  return { overtimes: finite(value.overtimes), teams: [parseTeam(away), parseTeam(home)] };
+}
+
 function parseItem(value: unknown): NewsItem {
   if (!isRecord(value)) throw new NewsApiError('Noticia con formato inesperado');
-  const { id, title, description, enclosureUrl, publishedAt, category } = value;
+  const { id, title, description, enclosureUrl, publishedAt, category, game } = value;
 
   if (
     typeof id !== 'number' ||
@@ -32,7 +91,15 @@ function parseItem(value: unknown): NewsItem {
     throw new NewsApiError('Noticia con formato inesperado');
   }
 
-  return { id, title, description, imageUrl: upscaleEnclosure(enclosureUrl), publishedAt, category };
+  return {
+    id,
+    title,
+    description,
+    imageUrl: upscaleEnclosure(enclosureUrl),
+    publishedAt,
+    category,
+    ...(game !== undefined && { game: parseGame(game) }),
+  };
 }
 
 /** Valida en tiempo de ejecución la respuesta de la API local antes de usarla en la interfaz. */

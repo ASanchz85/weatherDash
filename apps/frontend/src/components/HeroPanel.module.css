@@ -56,6 +56,11 @@
   background: rgb(10 13 20 / 0.35);
 }
 
+/* El hero de partido pinta su propio fondo y no necesita el degradado de contraste de las fotos */
+.hero[data-variant='game']::after {
+  display: none;
+}
+
 .content {
   position: relative;
   z-index: 2;
