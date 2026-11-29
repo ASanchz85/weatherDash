@@ -18,7 +18,7 @@ export function CommemorationHero({ item, source }: CommemorationHeroProps) {
   const yearStyle = date ? ({ '--year-scale': date.dayMonth.length / date.year.length } as CSSProperties) : undefined;
 
   return (
-    <HeroPanel label="Efeméride destacada" imageUrl={item.imageUrl} variant="news" caption={source}>
+    <HeroPanel label="Efeméride destacada" imageUrl={item.imageUrl} awaitImage variant="news" caption={source}>
       <article className={styles.article}>
         {date ? (
           <p className={styles.date} style={yearStyle}>

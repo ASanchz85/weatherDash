@@ -1,0 +1,10 @@
+import type { NewsItem } from '../../types/news';
+
+/** Todas las imágenes que dibuja el hero de una noticia: la foto, o en los partidos los logos y las fotos de los líderes. */
+export function newsItemImageUrls(item: NewsItem): string[] {
+  const urls = [item.imageUrl];
+  for (const team of item.game?.teams ?? []) {
+    urls.push(team.logo ?? '', team.leader?.headshot ?? '');
+  }
+  return urls.filter((url) => url !== '');
+}

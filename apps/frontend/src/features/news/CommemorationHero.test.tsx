@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { CommemorationHero } from './CommemorationHero';
@@ -35,10 +35,12 @@ describe('CommemorationHero', () => {
     expect(screen.getByText('Efemérides')).toBeInTheDocument();
   });
 
-  it('firma el pie de foto con el proveedor y usa la imagen de la efeméride', () => {
+  it('firma el pie de foto con el proveedor y usa la imagen de la efeméride', async () => {
     const { container } = render(<CommemorationHero item={item} source="Wikipedia" />);
 
     expect(screen.getByText('Wikipedia')).toBeInTheDocument();
-    expect(container.querySelector('[data-hero-image="photo"]')?.getAttribute('style')).toContain('InSight.jpg');
+    await waitFor(() =>
+      expect(container.querySelector('[data-hero-image="photo"]')?.getAttribute('style')).toContain('InSight.jpg'),
+    );
   });
 });
