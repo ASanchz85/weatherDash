@@ -1,6 +1,8 @@
+import type { GameResult } from './espn-nba/game-result.js';
 import type { NewsFeed } from './news.feeds.js';
 
 export { NEWS_FEEDS, type NewsFeed } from './news.feeds.js';
+export type { GameResult } from './espn-nba/game-result.js';
 
 /** Noticia normalizada a partir de un `item` del RSS. */
 export interface ParsedNewsItem {
@@ -13,6 +15,8 @@ export interface ParsedNewsItem {
   publishedAt: number;
   /** Categoría publicada por el proveedor. */
   category: string;
+  /** Presente cuando el elemento es el resultado de un partido en lugar de un artículo. */
+  game?: GameResult;
 }
 
 export interface NewsItem extends ParsedNewsItem {
@@ -35,6 +39,7 @@ export interface NewsItemDto {
   guid: string;
   publishedAt: string;
   category: string;
+  game?: GameResult;
 }
 
 export interface NewsRotation {

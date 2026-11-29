@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { buildGameResult } from '../test/newsFixtures';
 import { fetchNewsRotation, NewsApiError, parseNewsRotation, upscaleEnclosure } from './newsApi';
 
 afterEach(() => {
@@ -63,6 +64,37 @@ describe('parseNewsRotation', () => {
     expect(parseNewsRotation({ feed: 'economy', size: 5, items: [] })).toEqual({ feed: 'economy', size: 5, items: [] });
     expect(parseNewsRotation({ feed: 'motorsport', size: 5, items: [] })).toEqual({ feed: 'motorsport', size: 5, items: [] });
     expect(parseNewsRotation({ feed: 'nba', size: 5, items: [] })).toEqual({ feed: 'nba', size: 5, items: [] });
+  });
+
+  it('acepta el detalle de un partido y lo conserva en la noticia', () => {
+    const game = buildGameResult({ overtimes: 1 });
+    const gameItem = { ...apiItem, enclosureUrl: '', category: 'Resultados', game: { ...game, eventId: 'x', gameDay: '2026-11-28' } };
+
+    const [item] = parseNewsRotation({ feed: 'nba', size: 5, items: [gameItem] }).items;
+
+    expect(item?.game).toEqual(game);
+    expect(item?.imageUrl).toBe('');
+  });
+
+  it('las noticias sin partido no traen game', () => {
+    const [item] = parseNewsRotation({ feed: 'nba', size: 5, items: [apiItem] }).items;
+
+    expect(item).not.toHaveProperty('game');
+  });
+
+  it('rechaza un partido con formato inesperado', () => {
+    const game = buildGameResult();
+    const parse = (value: unknown) => () =>
+      parseNewsRotation({ feed: 'nba', size: 5, items: [{ ...apiItem, game: value }] });
+
+    expect(parse(null)).toThrow(NewsApiError);
+    expect(parse({ ...game, teams: [game.teams[0]] })).toThrow(NewsApiError);
+    expect(parse({ ...game, overtimes: 'una' })).toThrow(NewsApiError);
+    expect(parse({ ...game, teams: [{ ...game.teams[0], score: '116' }, game.teams[1]] })).toThrow(NewsApiError);
+    expect(parse({ ...game, teams: [{ ...game.teams[0], stats: null }, game.teams[1]] })).toThrow(NewsApiError);
+    expect(
+      parse({ ...game, teams: [{ ...game.teams[0], leader: { name: 'Sin datos' } }, game.teams[1]] }),
+    ).toThrow(NewsApiError);
   });
 
   it('rechaza formatos inesperados', () => {

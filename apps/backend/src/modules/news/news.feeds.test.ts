@@ -7,10 +7,11 @@ import {
   mapFeeds,
   NEWS_FEED_DEFINITIONS,
   NEWS_FEEDS,
+  NEWS_SOURCES,
   type NewsSource,
 } from './news.feeds.js';
 
-const KNOWN_SOURCES: readonly NewsSource[] = ['europa-press', 'expansion', 'commemorations', 'motorsport', 'nba'];
+const KNOWN_SOURCES: readonly NewsSource[] = NEWS_SOURCES;
 
 describe('registro de feeds de noticias', () => {
   const definitions = NEWS_FEEDS.map((feed) => ({ feed, ...NEWS_FEED_DEFINITIONS[feed], endpoints: feedEndpoints(feed) }));
@@ -34,6 +35,14 @@ describe('registro de feeds de noticias', () => {
       .filter(({ endpoints }) => endpoints.length > 1)
       .forEach(({ endpoints }) => endpoints.forEach(({ category }) => expect(category).toBeTruthy()));
     expect(feedEndpoints('nba').map(({ category }) => category)).toEqual(['Noticias', 'Resultados', 'Rumores']);
+  });
+
+  it('los resultados de la NBA vienen de ESPN y solo se consultan en ventanas horarias', () => {
+    const results = feedEndpoints('nba').find(({ category }) => category === 'Resultados');
+
+    expect(results?.source).toBe('espn-nba');
+    expect(results?.schedule).toMatchObject({ windowsEnvVar: 'NEWS_NBA_RESULTS_WINDOWS', minIntervalMs: 55 * 60 * 1000 });
+    expect(endpoints.filter(({ schedule }) => schedule)).toHaveLength(1);
   });
 
   it('solo las efem\u00e9rides son un feed diario', () => {

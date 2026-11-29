@@ -30,7 +30,18 @@ describe('loadConfig', () => {
         motorsport: [{ url: 'https://es.motorsport.com/rss/all/news/' }],
         nba: [
           { url: 'https://www.nbamaniacs.com/noticias/feed/', category: 'Noticias' },
-          { url: 'https://www.nbamaniacs.com/pospartidos/feed/', category: 'Resultados' },
+          {
+            url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard',
+            category: 'Resultados',
+            source: 'espn-nba',
+            schedule: {
+              windows: [
+                { days: [0, 1, 2, 3, 4, 5, 6], startMinute: 0, endMinute: 540 },
+                { days: [6, 0], startMinute: 1020, endMinute: 1440 },
+              ],
+              minIntervalMs: 3300000,
+            },
+          },
           { url: 'https://www.nbamaniacs.com/rumores-nba/feed/', category: 'Rumores' },
         ],
       },
@@ -69,6 +80,24 @@ describe('loadConfig', () => {
       'https://www.nbamaniacs.com/rumores-nba/feed/',
     ]);
     expect(() => loadConfig({ NEWS_FEED_NBA_RUMORS_URL: 'no-es-url' })).toThrow(ConfigError);
+  });
+
+  describe('NEWS_NBA_RESULTS_WINDOWS', () => {
+    const resultsSchedule = (env: NodeJS.ProcessEnv) => loadConfig(env).news.feedEndpoints.nba[1]?.schedule;
+
+    it('permite sobrescribir las ventanas de consulta de los resultados', () => {
+      expect(resultsSchedule({ NEWS_NBA_RESULTS_WINDOWS: 'mon 01:00-05:30' })?.windows).toEqual([
+        { days: [1], startMinute: 60, endMinute: 330 },
+      ]);
+    });
+
+    it('permite desactivar la restricción horaria con always', () => {
+      expect(resultsSchedule({ NEWS_NBA_RESULTS_WINDOWS: 'always' })?.windows).toBe('always');
+    });
+
+    it('rechaza ventanas con formato no válido', () => {
+      expect(() => loadConfig({ NEWS_NBA_RESULTS_WINDOWS: 'por la noche' })).toThrow(/NEWS_NBA_RESULTS_WINDOWS/);
+    });
   });
 
   it('permite configurar o desactivar la rotación de vistas', () => {

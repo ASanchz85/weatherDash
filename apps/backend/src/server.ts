@@ -7,11 +7,12 @@ import { openDatabase } from './database/database.js';
 import { createSqliteSnapshotStorage } from './database/sqlite-snapshot-storage.js';
 import { createOpenMeteoAirQualityProvider } from './modules/air-quality/air-quality.provider.js';
 import { createCommemorationsProvider } from './modules/news/commemorations/commemorations.provider.js';
+import { createEspnNbaProvider } from './modules/news/espn-nba/espn.provider.js';
 import { createEuropaPressProvider } from './modules/news/europa-press/europa-press.provider.js';
 import { createExpansionProvider } from './modules/news/expansion/expansion.provider.js';
 import { createMotorsportProvider } from './modules/news/motorsport/motorsport.provider.js';
 import { createNbaProvider } from './modules/news/nba/nba.provider.js';
-import { mapFeeds, NEWS_FEED_DEFINITIONS, type NewsSource } from './modules/news/news.feeds.js';
+import type { NewsSource } from './modules/news/news.feeds.js';
 import { createNewsRepository } from './modules/news/news.repository.js';
 import type { NewsProvider } from './modules/news/news.types.js';
 import { createOpenMeteoProvider } from './modules/weather/weather.provider.js';
@@ -30,6 +31,7 @@ const providersBySource: Record<NewsSource, NewsProvider> = {
   }),
   motorsport: createMotorsportProvider({ requestTimeoutMs: config.news.requestTimeoutMs }),
   nba: createNbaProvider({ requestTimeoutMs: config.news.requestTimeoutMs }),
+  'espn-nba': createEspnNbaProvider({ requestTimeoutMs: config.news.requestTimeoutMs }),
 };
 
 const app = await buildApp({
@@ -39,7 +41,7 @@ const app = await buildApp({
   airQualityProvider: createOpenMeteoAirQualityProvider({ requestTimeoutMs }),
   news: {
     config: config.news,
-    providers: mapFeeds((feed) => providersBySource[NEWS_FEED_DEFINITIONS[feed].source]),
+    providers: providersBySource,
     repository: createNewsRepository(database),
     autoRefresh: true,
   },

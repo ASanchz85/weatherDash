@@ -53,3 +53,16 @@ export function localDate(nowMs: number, timeZone: string): LocalDate {
   const local = new Date(nowMs + zoneOffsetMs(nowMs, timeZone));
   return { year: local.getUTCFullYear(), month: local.getUTCMonth() + 1, day: local.getUTCDate() };
 }
+
+export interface LocalClock {
+  /** 0 es domingo y 6 sábado. */
+  weekday: number;
+  /** Minutos transcurridos desde las 00:00 locales. */
+  minutes: number;
+}
+
+/** Día de la semana y hora local de `nowMs` en la zona horaria indicada. */
+export function localClock(nowMs: number, timeZone: string): LocalClock {
+  const local = new Date(nowMs + zoneOffsetMs(nowMs, timeZone));
+  return { weekday: local.getUTCDay(), minutes: local.getUTCHours() * 60 + local.getUTCMinutes() };
+}

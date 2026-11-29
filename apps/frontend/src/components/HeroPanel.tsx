@@ -11,8 +11,10 @@ interface HeroPanelProps {
   theme?: Theme;
   /** Foto de fondo; al cambiar, la nueva se funde sobre la anterior. */
   imageUrl?: string | null;
-  /** `news` añade una capa extra de oscurecimiento para leer mejor el texto. */
-  variant?: 'default' | 'news';
+  /** `news` añade una capa extra de oscurecimiento para leer mejor el texto; `game` sustituye el degradado por su propio fondo. */
+  variant?: 'default' | 'news' | 'game';
+  /** Fondo propio que sustituye a la foto; debe ser decorativo. */
+  backdrop?: ReactNode;
   /** Pie de foto discreto en la esquina inferior derecha. */
   caption?: string;
   /** Reparte los hijos en vertical: el primero arriba y el último abajo. */
@@ -55,6 +57,7 @@ export function HeroPanel({
   theme = 'day',
   imageUrl,
   variant = 'default',
+  backdrop,
   caption,
   spread = false,
   children,
@@ -69,6 +72,7 @@ export function HeroPanel({
       style={ROTATION_FADE_STYLE}
     >
       <PhotoLayers url={imageUrl} />
+      {backdrop}
       <div className={styles.content}>{children}</div>
       {caption && <p className={styles.caption}>{caption}</p>}
     </section>

@@ -1,0 +1,65 @@
+.stats {
+  display: flex;
+  gap: clamp(12px, 2.6cqi, 40px);
+  margin: 0;
+}
+
+.stats[data-layout='fill'] {
+  justify-content: space-between;
+}
+
+.stats[data-layout='start'] {
+  justify-content: flex-start;
+}
+
+.stats[data-layout='end'] {
+  justify-content: flex-end;
+}
+
+.stat {
+  display: flex;
+  /* El valor va encima de la etiqueta aunque en el DOM la etiqueta preceda al valor */
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 0.15em;
+  min-width: 0;
+}
+
+.stats[data-layout='fill'] .stat {
+  flex: 1 1 0;
+}
+
+.label {
+  font-size: clamp(0.65rem, 1.35cqi, 1.05rem);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.value {
+  margin: 0;
+  font-size: clamp(1.05rem, 3cqi, 2.4rem);
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat[data-primary='true'] .value {
+  font-size: clamp(1.5rem, 4.4cqi, 3.4rem);
+}
+
+.stat[data-best='true'] .value {
+  color: var(--color-accent);
+}
+
+/* La cuarta columna de los equipos solo cabe con un hero ancho */
+.stat[data-optional='true'] {
+  display: none;
+}
+
+@container (min-width: 1000px) {
+  .stat[data-optional='true'] {
+    display: flex;
+  }
+}

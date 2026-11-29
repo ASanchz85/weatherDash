@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { IN_MEMORY_DATABASE, openDatabase, type SqliteDatabase } from '../../database/database.js';
+import { buildGameResult } from '../../test/espn-fixtures.js';
 import { buildNewsItem } from '../../test/fixtures.js';
-import { mapFeeds } from './news.feeds.js';
+import { mapFeeds, mapSources } from './news.feeds.js';
 import { createNewsRepository } from './news.repository.js';
+import { parseFetchWindows, type FetchWindows } from './news.schedule.js';
 import { createNewsService } from './news.service.js';
 import type { NewsFeed, NewsProvider } from './news.types.js';
 
@@ -43,7 +45,7 @@ function setup(fetchFeed: NewsProvider['fetchFeed'], logger = { warn: vi.fn() },
   const repository = createNewsRepository(db);
   const provider: NewsProvider = { fetchFeed };
   const service = createNewsService({
-    providers: mapFeeds(() => provider),
+    providers: mapSources(() => provider),
     repository,
     feedEndpoints,
     rotationSize,
@@ -131,13 +133,12 @@ describe('createNewsService', () => {
     databases.push(db);
     const service = createNewsService({
       providers: {
-        national: europaPress,
-        international: europaPress,
-        economy: expansion,
-        markets: expansion,
+        'europa-press': europaPress,
+        expansion,
         commemorations: wikipedia,
         motorsport,
         nba,
+        'espn-nba': { fetchFeed: vi.fn(async () => []) },
       },
       repository: createNewsRepository(db),
       feedEndpoints,
@@ -330,6 +331,144 @@ describe('createNewsService', () => {
       failing = false;
       await service.refresh();
       expect(service.nextRotation('commemorations').items).toHaveLength(1);
+    });
+  });
+
+  describe('resultados de partidos (nba)', () => {
+    const resultsUrl = 'https://example.com/espn/scoreboard';
+    const HOUR_MS = 60 * 60 * 1000;
+    // 00:30 del jueves en Madrid, dentro de la ventana, y 15:00 del miércoles, fuera de ella.
+    const NIGHT = Date.UTC(2026, 10, 25, 23, 30);
+    const AFTERNOON = Date.UTC(2026, 10, 25, 14);
+    const gameItem = (slug: string, gameDay = '2026-11-24') =>
+      buildNewsItem(slug, {
+        publishedAt: Date.UTC(2026, 10, 25, 3),
+        game: buildGameResult({ eventId: slug, gameDay }),
+      });
+
+    function setupGames(espn: NewsProvider['fetchFeed'], startAt: number, rotationSize = 5) {
+      const db = openDatabase(IN_MEMORY_DATABASE);
+      databases.push(db);
+      const repository = createNewsRepository(db);
+      let current = startAt;
+      const articles: NewsProvider = { fetchFeed: vi.fn(async () => []) };
+      const service = createNewsService({
+        providers: { ...mapSources(() => articles), 'espn-nba': { fetchFeed: espn } },
+        repository,
+        feedEndpoints: {
+          ...feedEndpoints,
+          nba: [
+            {
+              url: resultsUrl,
+              category: 'Resultados',
+              source: 'espn-nba',
+              schedule: { windows: parseFetchWindows('daily 00:00-09:00') as FetchWindows, minIntervalMs: 55 * 60 * 1000 },
+            },
+          ],
+        },
+        rotationSize,
+        timeZone: 'Europe/Madrid',
+        now: () => current,
+      });
+      return { db, repository, service, advance: (ms: number) => (current += ms) };
+    }
+
+    it('dentro de la ventana guarda los partidos con la categoría Resultados y los entrega con su detalle', async () => {
+      const { db, service } = setupGames(async () => [gameItem('g1')], NIGHT);
+
+      await service.refresh();
+
+      expect(db.prepare("SELECT category FROM news WHERE feed = 'nba'").pluck().all()).toEqual(['Resultados']);
+      expect(service.nextRotation('nba').items[0]?.game).toEqual(buildGameResult({ eventId: 'g1', gameDay: '2026-11-24' }));
+    });
+
+    it('respeta el intervalo mínimo entre consultas dentro de la ventana', async () => {
+      const espn = vi.fn(async () => [gameItem('g1')]);
+      const { service, advance } = setupGames(espn, NIGHT);
+
+      await service.refresh();
+      advance(30 * 60 * 1000);
+      await service.refresh();
+      expect(espn).toHaveBeenCalledTimes(1);
+
+      advance(30 * 60 * 1000);
+      await service.refresh();
+      expect(espn).toHaveBeenCalledTimes(2);
+    });
+
+    it('fuera de la ventana no consulta mientras haya partidos guardados', async () => {
+      const espn = vi.fn(async () => []);
+      const { repository, service } = setupGames(espn, AFTERNOON);
+      repository.saveItems('nba', [gameItem('g1')]);
+
+      await service.refresh();
+
+      expect(espn).not.toHaveBeenCalled();
+    });
+
+    it('fuera de la ventana y sin partidos hace una única consulta de recuperación por arranque', async () => {
+      const espn = vi.fn(async () => []);
+      const { service, advance } = setupGames(espn, AFTERNOON);
+
+      await service.refresh();
+      advance(HOUR_MS);
+      await service.refresh();
+      advance(HOUR_MS);
+      await service.refresh();
+
+      expect(espn).toHaveBeenCalledTimes(1);
+    });
+
+    it('conserva solo los partidos de la jornada más reciente', async () => {
+      const { db, repository, service } = setupGames(async () => [gameItem('nuevo', '2026-11-25')], NIGHT);
+      repository.saveItems('nba', [gameItem('viejo', '2026-11-24')]);
+
+      await service.refresh();
+
+      expect(db.prepare("SELECT title FROM news WHERE feed = 'nba'").pluck().all()).toEqual(['Titular nuevo']);
+    });
+
+    it('si la consulta falla no borra los partidos guardados y queda registrada', async () => {
+      const logger = { warn: vi.fn() };
+      const db = openDatabase(IN_MEMORY_DATABASE);
+      databases.push(db);
+      const repository = createNewsRepository(db);
+      repository.saveItems('nba', [gameItem('g1')]);
+      const service = createNewsService({
+        providers: mapSources(() => ({
+          fetchFeed: async () => {
+            throw new Error('caído');
+          },
+        })),
+        repository,
+        feedEndpoints: {
+          ...feedEndpoints,
+          nba: [{ url: resultsUrl, source: 'espn-nba', schedule: { windows: 'always', minIntervalMs: 0 } }],
+        },
+        rotationSize: 5,
+        timeZone: 'Europe/Madrid',
+        logger,
+        now: () => NIGHT,
+      });
+
+      await service.refresh();
+
+      expect(repository.hasGames('nba')).toBe(true);
+      expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ feed: 'nba', url: resultsUrl }), expect.any(String));
+    });
+
+    it('cada rotación incluye como mucho el 60 % de partidos y completa con noticias', async () => {
+      const { repository, service } = setupGames(async () => [], NIGHT);
+      repository.saveItems('nba', [
+        ...['g1', 'g2', 'g3', 'g4', 'g5'].map((slug) => gameItem(slug)),
+        ...['a1', 'a2', 'a3'].map((slug) => buildNewsItem(slug, { publishedAt: Date.UTC(2026, 10, 25, 9) })),
+      ]);
+
+      const items = service.nextRotation('nba').items;
+
+      expect(items).toHaveLength(5);
+      expect(items.filter((item) => item.game)).toHaveLength(3);
+      expect(items.slice(0, 3).every((item) => item.game)).toBe(true);
     });
   });
 });

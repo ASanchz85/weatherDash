@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { IN_MEMORY_DATABASE, openDatabase, type SqliteDatabase } from '../../database/database.js';
+import { buildGameResult } from '../../test/espn-fixtures.js';
 import { buildNewsItem } from '../../test/fixtures.js';
 import { createNewsRepository } from './news.repository.js';
 
@@ -120,5 +121,93 @@ describe('createNewsRepository', () => {
 
     expect(repository.takeNextBatch('commemorations', 5, 2000).map((item) => item.title)).toEqual(['Titular new']);
     expect(repository.takeNextBatch('commemorations', 5, 2000).map((item) => item.title)).toEqual(['Titular new']);
+  });
+
+  describe('resultados de partidos', () => {
+    const titles = (items: { title: string }[]) => items.map((item) => item.title.replace('Titular ', ''));
+
+    /** Partido guardado como los dem\u00e1s elementos del feed, con su detalle en `game`. */
+    function buildGameItem(slug: string, publishedAt: number, gameDay = '2026-11-28') {
+      return buildNewsItem(slug, { publishedAt, game: buildGameResult({ eventId: slug, gameDay }) });
+    }
+
+    it('guarda el detalle del partido y lo entrega con la noticia', () => {
+      const { repository } = createRepository();
+      const game = buildGameResult();
+      repository.saveItems('nba', [buildNewsItem('g', { game }), buildNewsItem('a')]);
+
+      const [first, second] = repository.takeNextBatch('nba', 5);
+
+      expect(first?.game).toEqual(game);
+      expect(second?.game).toBeUndefined();
+    });
+
+    it('al volver a guardar un partido lo actualiza y conserva si ya se mostr\u00f3', () => {
+      const { db, repository } = createRepository();
+      repository.saveItems('nba', [buildNewsItem('g', { title: 'Antes', game: buildGameResult({ overtimes: 0 }) })]);
+      repository.takeNextBatch('nba', 5);
+
+      const changed = repository.saveItems('nba', [
+        buildNewsItem('g', { title: 'Despu\u00e9s', game: buildGameResult({ overtimes: 1 }) }),
+      ]);
+
+      expect(changed).toBe(1);
+      expect(db.prepare('SELECT COUNT(*) FROM news').pluck().get()).toBe(1);
+      expect(db.prepare('SELECT title, has_been_shown, payload FROM news').get()).toMatchObject({
+        title: 'Despu\u00e9s',
+        has_been_shown: 1,
+        payload: expect.stringContaining('"overtimes":1'),
+      });
+    });
+
+    it('elimina solo los partidos de jornadas anteriores y no las noticias', () => {
+      const { db, repository } = createRepository();
+      repository.saveItems('nba', [
+        buildGameItem('viejo', 1000, '2026-11-27'),
+        buildGameItem('nuevo', 2000, '2026-11-28'),
+        buildNewsItem('articulo', { publishedAt: 500 }),
+      ]);
+
+      expect(repository.deleteGamesBefore('nba', '2026-11-28')).toBe(1);
+      expect(db.prepare('SELECT title FROM news ORDER BY pub_date').pluck().all()).toEqual([
+        'Titular articulo',
+        'Titular nuevo',
+      ]);
+    });
+
+    it('indica si el feed tiene partidos guardados', () => {
+      const { repository } = createRepository();
+      repository.saveItems('nba', [buildNewsItem('articulo')]);
+      expect(repository.hasGames('nba')).toBe(false);
+
+      repository.saveItems('nba', [buildGameItem('g', 1000)]);
+
+      expect(repository.hasGames('nba')).toBe(true);
+      expect(repository.hasGames('national')).toBe(false);
+    });
+
+    it('entrega los partidos primero y mezcla noticias: 3 partidos y 2 noticias de cada 5', () => {
+      const { repository } = createRepository();
+      const games = Array.from({ length: 10 }, (_, index) => buildGameItem(`g${index}`, Date.UTC(2026, 10, 24, 1, index)));
+      // Las noticias son m\u00e1s recientes que los partidos, pero los partidos van delante.
+      const articles = Array.from({ length: 4 }, (_, index) =>
+        buildNewsItem(`a${index}`, { publishedAt: Date.UTC(2026, 10, 24, 9, index) }),
+      );
+      repository.saveItems('nba', [...games, ...articles]);
+
+      expect(titles(repository.takeNextBatch('nba', 5, undefined, 3))).toEqual(['g9', 'g8', 'g7', 'a3', 'a2']);
+      expect(titles(repository.takeNextBatch('nba', 5, undefined, 3))).toEqual(['g6', 'g5', 'g4', 'a1', 'a0']);
+      // Quedan solo 4 partidos sin mostrar: se reinicia el feed y se completa con la noticia m\u00e1s reciente.
+      expect(titles(repository.takeNextBatch('nba', 5, undefined, 3))).toEqual(['g3', 'g2', 'g1', 'g0', 'a3']);
+    });
+
+    it('sin noticias el lote se llena solo de partidos y sin partidos conserva el orden normal', () => {
+      const { repository } = createRepository();
+      repository.saveItems('nba', Array.from({ length: 6 }, (_, index) => buildGameItem(`g${index}`, 1000 + index)));
+      repository.saveItems('national', buildItems(4));
+
+      expect(titles(repository.takeNextBatch('nba', 5, undefined, 3))).toEqual(['g5', 'g4', 'g3', 'g2', 'g1']);
+      expect(titles(repository.takeNextBatch('national', 4, undefined, 1))).toEqual(['n3', 'n2', 'n1', 'n0']);
+    });
   });
 });

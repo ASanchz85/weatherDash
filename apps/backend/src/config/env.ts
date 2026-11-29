@@ -8,8 +8,10 @@ import {
   NEWS_FEEDS,
   type NewsFeed,
   type NewsFeedEnvVar,
+  type NewsFeedWindowsEnvVar,
   type ResolvedFeedEndpoint,
 } from '../modules/news/news.feeds.js';
+import { parseFetchWindows, type FetchWindows } from '../modules/news/news.schedule.js';
 import { DEFAULT_DATABASE_PATH, FRONTEND_DIST_PATH, ROOT_PATH } from './paths.js';
 
 const DEFAULT_PORT = 3000;
@@ -37,6 +39,18 @@ const optionalText = z.preprocess(blankToUndefined, z.string().trim().min(1).opt
 const optionalCoordinate = (min: number, max: number) =>
   z.preprocess(blankToUndefined, z.coerce.number().min(min).max(max).optional());
 const feedUrl = (fallback: string) => z.preprocess(blankToUndefined, z.url().default(fallback));
+const feedWindows = (fallback: string) =>
+  z.preprocess(blankToUndefined, z.string().default(fallback)).transform((text, ctx): FetchWindows => {
+    const windows = parseFetchWindows(text as string);
+    if (windows === null) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'debe ser «always» o ventanas como «daily 00:00-09:00; sat,sun 17:00-24:00»',
+      });
+      return z.NEVER;
+    }
+    return windows;
+  });
 
 /** Pantallas que se pueden fijar con UI_PINNED_SCREEN; `0` las muestra todas. */
 export type UiScreen = 'weather-1' | 'weather-2' | `news-${NewsFeed}`;
@@ -50,6 +64,13 @@ const UI_SCREENS: readonly UiScreen[] = [
 const newsFeedUrlSchemas = Object.fromEntries(
   NEWS_FEEDS.flatMap(feedEndpoints).map(({ envVar, defaultUrl }) => [envVar, feedUrl(defaultUrl)]),
 ) as Record<NewsFeedEnvVar, ReturnType<typeof feedUrl>>;
+
+/** Una variable de entorno con las ventanas de consulta de cada endpoint que las restringe. */
+const newsFeedWindowSchemas = Object.fromEntries(
+  NEWS_FEEDS.flatMap(feedEndpoints).flatMap(({ schedule }) =>
+    schedule ? [[schedule.windowsEnvVar, feedWindows(schedule.defaultWindows)]] : [],
+  ),
+) as Record<NewsFeedWindowsEnvVar, ReturnType<typeof feedWindows>>;
 
 const envSchema = z
   .object({
@@ -93,6 +114,7 @@ const envSchema = z
     ),
     UI_PINNED_SCREEN: z.preprocess(blankToUndefined, z.enum(['0', ...UI_SCREENS]).default('0')),
     ...newsFeedUrlSchemas,
+    ...newsFeedWindowSchemas,
     NEWS_REFRESH_INTERVAL: z.preprocess(
       blankToUndefined,
       z.coerce.number().int().min(MIN_REFRESH_INTERVAL_MS).default(ONE_HOUR_MS),
@@ -193,9 +215,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     },
     news: {
       feedEndpoints: mapFeeds((feed) =>
-        feedEndpoints(feed).map(({ envVar, category }) => ({
+        feedEndpoints(feed).map(({ envVar, category, source, schedule }) => ({
           url: parsed[envVar as NewsFeedEnvVar],
           ...(category !== undefined && { category }),
+          ...(source !== undefined && { source }),
+          ...(schedule !== undefined && {
+            schedule: {
+              windows: parsed[schedule.windowsEnvVar as NewsFeedWindowsEnvVar],
+              minIntervalMs: schedule.minIntervalMs,
+            },
+          }),
         })),
       ),
       refreshIntervalMs: parsed.NEWS_REFRESH_INTERVAL,

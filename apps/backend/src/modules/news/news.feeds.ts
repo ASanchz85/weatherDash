@@ -1,5 +1,15 @@
+import type { FetchSchedule } from './news.schedule.js';
+
 /** Proveedores que saben leer un tipo de feed; varios feeds pueden compartir uno. */
-export type NewsSource = 'europa-press' | 'expansion' | 'commemorations' | 'motorsport' | 'nba';
+export const NEWS_SOURCES = [
+  'europa-press',
+  'expansion',
+  'commemorations',
+  'motorsport',
+  'nba',
+  'espn-nba',
+] as const;
+export type NewsSource = (typeof NEWS_SOURCES)[number];
 
 interface NewsFeedEndpoint {
   /** Variable de entorno que sobrescribe la URL del endpoint. */
@@ -7,12 +17,22 @@ interface NewsFeedEndpoint {
   defaultUrl: string;
   /** Categoría cerrada que sustituye a la que publique el proveedor en cada noticia del endpoint. */
   category?: string;
+  /** Proveedor propio del endpoint cuando no es el del feed. */
+  source?: NewsSource;
+  /** Restringe cuándo se consulta el endpoint; `windowsEnvVar` permite sobrescribir las ventanas. */
+  schedule?: {
+    windowsEnvVar: string;
+    defaultWindows: string;
+    minIntervalMs: number;
+  };
 }
 
-/** Endpoint con la URL ya resuelta desde la configuración. */
+/** Endpoint con la URL y la política de consulta ya resueltas desde la configuración. */
 export interface ResolvedFeedEndpoint {
   url: string;
   category?: string;
+  source?: NewsSource;
+  schedule?: FetchSchedule;
 }
 
 interface NewsFeedDefinition {
@@ -71,8 +91,15 @@ export const NEWS_FEED_DEFINITIONS = {
       },
       {
         envVar: 'NEWS_FEED_NBA_RESULTS_URL',
-        defaultUrl: 'https://www.nbamaniacs.com/pospartidos/feed/',
+        defaultUrl: 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard',
         category: 'Resultados',
+        source: 'espn-nba',
+        // Hora de Madrid: partidos de noche y, en fin de semana, también los de tarde. La última consulta de la noche cae entre las 08:00 y las 09:00.
+        schedule: {
+          windowsEnvVar: 'NEWS_NBA_RESULTS_WINDOWS',
+          defaultWindows: 'daily 00:00-09:00; sat,sun 17:00-24:00',
+          minIntervalMs: 55 * 60 * 1000,
+        },
       },
       {
         envVar: 'NEWS_FEED_NBA_RUMORS_URL',
@@ -90,8 +117,18 @@ export const NEWS_FEEDS = Object.keys(NEWS_FEED_DEFINITIONS) as readonly NewsFee
 
 export type NewsFeedEnvVar = (typeof NEWS_FEED_DEFINITIONS)[NewsFeed]['endpoints'][number]['envVar'];
 
+export type NewsFeedWindowsEnvVar = Extract<
+  (typeof NEWS_FEED_DEFINITIONS)[NewsFeed]['endpoints'][number],
+  { schedule: unknown }
+>['schedule']['windowsEnvVar'];
+
 export function feedEndpoints(feed: NewsFeed): readonly NewsFeedEndpoint[] {
   return NEWS_FEED_DEFINITIONS[feed].endpoints;
+}
+
+/** Proveedor que lee un endpoint: el suyo si lo declara y, si no, el del feed. */
+export function endpointSource(feed: NewsFeed, endpoint: { source?: NewsSource }): NewsSource {
+  return endpoint.source ?? NEWS_FEED_DEFINITIONS[feed].source;
 }
 
 export function isNewsFeed(value: string): value is NewsFeed {
@@ -105,4 +142,9 @@ export function isDailyFeed(feed: NewsFeed): boolean {
 /** Construye un registro con un valor por feed, siguiendo el orden de `NEWS_FEEDS`. */
 export function mapFeeds<T>(build: (feed: NewsFeed) => T): Record<NewsFeed, T> {
   return Object.fromEntries(NEWS_FEEDS.map((feed) => [feed, build(feed)])) as Record<NewsFeed, T>;
+}
+
+/** Construye un registro con un valor por proveedor, siguiendo el orden de `NEWS_SOURCES`. */
+export function mapSources<T>(build: (source: NewsSource) => T): Record<NewsSource, T> {
+  return Object.fromEntries(NEWS_SOURCES.map((source) => [source, build(source)])) as Record<NewsSource, T>;
 }
