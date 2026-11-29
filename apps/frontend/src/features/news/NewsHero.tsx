@@ -12,7 +12,7 @@ interface NewsHeroProps {
 /** Foto de la noticia con su titular, metadata (fecha y categoría del proveedor) y descripción encima. */
 export function NewsHero({ item, source }: NewsHeroProps) {
   return (
-    <HeroPanel label="Noticia destacada" imageUrl={item.imageUrl} variant="news" caption={source}>
+    <HeroPanel label="Noticia destacada" imageUrl={item.imageUrl} awaitImage variant="news" caption={source}>
       <article className={styles.article}>
         <h2 className={styles.title}>{item.title}</h2>
         <p className={styles.meta}>

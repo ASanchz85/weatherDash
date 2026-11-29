@@ -4,6 +4,7 @@ import styles from './App.module.css';
 import { useDashboardData } from './features/dashboard/useDashboardData';
 import { WEATHER_PAGE_COUNT, WeatherDashboard } from './features/dashboard/WeatherDashboard';
 import { NewsDashboard } from './features/news/NewsDashboard';
+import { useNewsImagePreload } from './features/news/useNewsImagePreload';
 import { parseDebugOverrides } from './features/rotation/debugOverrides';
 import { RotatingView, type RotatingViewItem } from './features/rotation/RotatingView';
 import { TitleSlide } from './features/rotation/TitleSlide';
@@ -34,6 +35,7 @@ export function App() {
     lockedFeed: configPin ? configPin.feed : null,
     availableVideos: AVAILABLE_VIDEOS,
   });
+  useNewsImagePreload(cycle.news, cycle.view, cycle.newsItemDurationMs);
   const videoSrc = VIDEO_URLS[cycle.videoId];
   const desiredTheme = weather.status === 'ready' ? themeFromIsDay(weather.data.current.isDay) : null;
   const committedTheme = useCommittedTheme(desiredTheme, cycle.tick, cycle.isRotating);

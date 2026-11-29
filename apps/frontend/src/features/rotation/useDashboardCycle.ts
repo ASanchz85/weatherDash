@@ -26,6 +26,8 @@ export interface DashboardCycleState {
   /** Transiciones realizadas; permite sincronizar otros cambios (el tema) con la rotación. */
   tick: number;
   isRotating: boolean;
+  /** Tiempo que le queda de turno a cada noticia mientras avanzan solas; null si no hay noticias o no avanzan. */
+  newsItemDurationMs: number | null;
   /** Para la vista de vídeo: avisa de que terminó (o no pudo reproducirse) y el ciclo debe seguir. */
   finishVideo: () => void;
 }
@@ -261,6 +263,7 @@ export function useDashboardCycle({
       : null,
     tick: state.tick,
     isRotating,
+    newsItemDurationMs: state.phase === 'news' ? durationMs : null,
     finishVideo,
   };
 }
