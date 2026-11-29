@@ -45,12 +45,15 @@ export interface EnclosureFeedRules {
   describe(rawDescription: string): string;
   /** Categoría que se muestra entre las que publica el item. */
   pickCategory(categories: readonly string[]): string;
+  /** Noticias que no se quieren guardar aunque sean válidas; recibe las categorías tal y como las publica el feed. */
+  exclude?(categories: readonly string[], link: string): boolean;
 }
 
 function adaptItem(raw: unknown, rules: EnclosureFeedRules): ParsedNewsItem | null {
   const parsed = rawItemSchema.safeParse(raw);
   if (!parsed.success) return null;
   const item = parsed.data;
+  if (rules.exclude?.(item.category, item.link)) return null;
 
   const enclosureUrl = extractEnclosureImageUrl(item.enclosure);
   const publishedAt = parsePublishedAt(item.pubDate);

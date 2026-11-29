@@ -1,11 +1,24 @@
 /** Proveedores que saben leer un tipo de feed; varios feeds pueden compartir uno. */
 export type NewsSource = 'europa-press' | 'expansion' | 'commemorations' | 'motorsport' | 'nba';
 
-interface NewsFeedDefinition {
-  source: NewsSource;
-  /** Variable de entorno que sobrescribe la URL del feed. */
+interface NewsFeedEndpoint {
+  /** Variable de entorno que sobrescribe la URL del endpoint. */
   envVar: string;
   defaultUrl: string;
+  /** Categoría cerrada que sustituye a la que publique el proveedor en cada noticia del endpoint. */
+  category?: string;
+}
+
+/** Endpoint con la URL ya resuelta desde la configuración. */
+export interface ResolvedFeedEndpoint {
+  url: string;
+  category?: string;
+}
+
+interface NewsFeedDefinition {
+  source: NewsSource;
+  /** Un feed se nutre de uno o varios endpoints; sus noticias se guardan juntas. */
+  endpoints: readonly NewsFeedEndpoint[];
   /** El contenido solo vale el día en que se publica (efemérides): se conserva hoy y se consulta una vez al día. */
   daily?: true;
 }
@@ -14,40 +27,59 @@ interface NewsFeedDefinition {
 export const NEWS_FEED_DEFINITIONS = {
   national: {
     source: 'europa-press',
-    envVar: 'NEWS_FEED_NATIONAL_URL',
-    defaultUrl: 'https://www.europapress.es/rss/rss.aspx?ch=66',
+    endpoints: [
+      { envVar: 'NEWS_FEED_NATIONAL_URL', defaultUrl: 'https://www.europapress.es/rss/rss.aspx?ch=66' },
+    ],
   },
   international: {
     source: 'europa-press',
-    envVar: 'NEWS_FEED_INTERNATIONAL_URL',
-    defaultUrl: 'https://www.europapress.es/rss/rss.aspx?ch=69',
+    endpoints: [
+      { envVar: 'NEWS_FEED_INTERNATIONAL_URL', defaultUrl: 'https://www.europapress.es/rss/rss.aspx?ch=69' },
+    ],
   },
   economy: {
     source: 'expansion',
-    envVar: 'NEWS_FEED_ECONOMY_URL',
-    defaultUrl: 'https://e00-expansion.uecdn.es/rss/economia.xml',
+    endpoints: [{ envVar: 'NEWS_FEED_ECONOMY_URL', defaultUrl: 'https://e00-expansion.uecdn.es/rss/economia.xml' }],
   },
   markets: {
     source: 'expansion',
-    envVar: 'NEWS_FEED_MARKETS_URL',
-    defaultUrl: 'https://e00-expansion.uecdn.es/rss/mercados.xml',
+    endpoints: [{ envVar: 'NEWS_FEED_MARKETS_URL', defaultUrl: 'https://e00-expansion.uecdn.es/rss/mercados.xml' }],
   },
   commemorations: {
     source: 'commemorations',
-    envVar: 'NEWS_FEED_COMMEMORATIONS_URL',
-    // {MM} y {DD} se sustituyen por el mes y el día locales de hoy.
-    defaultUrl: 'https://es.wikipedia.org/api/rest_v1/feed/onthisday/events/{MM}/{DD}',
+    endpoints: [
+      {
+        envVar: 'NEWS_FEED_COMMEMORATIONS_URL',
+        // {MM} y {DD} se sustituyen por el mes y el día locales de hoy.
+        defaultUrl: 'https://es.wikipedia.org/api/rest_v1/feed/onthisday/events/{MM}/{DD}',
+      },
+    ],
     daily: true,
   },
   motorsport: {
     source: 'motorsport',
-    envVar: 'NEWS_FEED_MOTORSPORT_URL',
-    defaultUrl: 'https://es.motorsport.com/rss/all/news/',
+    endpoints: [{ envVar: 'NEWS_FEED_MOTORSPORT_URL', defaultUrl: 'https://es.motorsport.com/rss/all/news/' }],
   },
   nba: {
     source: 'nba',
-    envVar: 'NEWS_FEED_NBA_URL',
-    defaultUrl: 'https://www.nbamaniacs.com/feed/',
+    // Si un enlace sale en varias secciones se conserva el del primer endpoint.
+    endpoints: [
+      {
+        envVar: 'NEWS_FEED_NBA_NEWS_URL',
+        defaultUrl: 'https://www.nbamaniacs.com/noticias/feed/',
+        category: 'Noticias',
+      },
+      {
+        envVar: 'NEWS_FEED_NBA_RESULTS_URL',
+        defaultUrl: 'https://www.nbamaniacs.com/pospartidos/feed/',
+        category: 'Resultados',
+      },
+      {
+        envVar: 'NEWS_FEED_NBA_RUMORS_URL',
+        defaultUrl: 'https://www.nbamaniacs.com/rumores-nba/feed/',
+        category: 'Rumores',
+      },
+    ],
   },
 } as const satisfies Record<string, NewsFeedDefinition>;
 
@@ -56,7 +88,11 @@ export type NewsFeed = keyof typeof NEWS_FEED_DEFINITIONS;
 
 export const NEWS_FEEDS = Object.keys(NEWS_FEED_DEFINITIONS) as readonly NewsFeed[];
 
-export type NewsFeedEnvVar = (typeof NEWS_FEED_DEFINITIONS)[NewsFeed]['envVar'];
+export type NewsFeedEnvVar = (typeof NEWS_FEED_DEFINITIONS)[NewsFeed]['endpoints'][number]['envVar'];
+
+export function feedEndpoints(feed: NewsFeed): readonly NewsFeedEndpoint[] {
+  return NEWS_FEED_DEFINITIONS[feed].endpoints;
+}
 
 export function isNewsFeed(value: string): value is NewsFeed {
   return Object.hasOwn(NEWS_FEED_DEFINITIONS, value);

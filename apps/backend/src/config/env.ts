@@ -3,11 +3,12 @@ import { resolve } from 'node:path';
 import { z } from 'zod';
 
 import {
+  feedEndpoints,
   mapFeeds,
-  NEWS_FEED_DEFINITIONS,
   NEWS_FEEDS,
   type NewsFeed,
   type NewsFeedEnvVar,
+  type ResolvedFeedEndpoint,
 } from '../modules/news/news.feeds.js';
 import { DEFAULT_DATABASE_PATH, FRONTEND_DIST_PATH, ROOT_PATH } from './paths.js';
 
@@ -45,9 +46,9 @@ const UI_SCREENS: readonly UiScreen[] = [
   ...NEWS_FEEDS.map((feed): UiScreen => `news-${feed}`),
 ];
 
-/** Una variable de entorno con la URL de cada feed, tomada del registro de feeds. */
+/** Una variable de entorno con la URL de cada endpoint, tomada del registro de feeds. */
 const newsFeedUrlSchemas = Object.fromEntries(
-  NEWS_FEEDS.map((feed) => [NEWS_FEED_DEFINITIONS[feed].envVar, feedUrl(NEWS_FEED_DEFINITIONS[feed].defaultUrl)]),
+  NEWS_FEEDS.flatMap(feedEndpoints).map(({ envVar, defaultUrl }) => [envVar, feedUrl(defaultUrl)]),
 ) as Record<NewsFeedEnvVar, ReturnType<typeof feedUrl>>;
 
 const envSchema = z
@@ -134,7 +135,7 @@ export interface UiConfig {
 }
 
 export interface NewsConfig {
-  feedUrls: Record<NewsFeed, string>;
+  feedEndpoints: Record<NewsFeed, readonly ResolvedFeedEndpoint[]>;
   refreshIntervalMs: number;
   requestTimeoutMs: number;
   /** Noticias de cada rotación de un feed: las que elige la base de datos y las que muestra la card lateral. */
@@ -191,7 +192,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       requestTimeoutMs: parsed.WEATHER_REQUEST_TIMEOUT,
     },
     news: {
-      feedUrls: mapFeeds((feed) => parsed[NEWS_FEED_DEFINITIONS[feed].envVar]),
+      feedEndpoints: mapFeeds((feed) =>
+        feedEndpoints(feed).map(({ envVar, category }) => ({
+          url: parsed[envVar as NewsFeedEnvVar],
+          ...(category !== undefined && { category }),
+        })),
+      ),
       refreshIntervalMs: parsed.NEWS_REFRESH_INTERVAL,
       requestTimeoutMs: parsed.WEATHER_REQUEST_TIMEOUT,
       rotationSize: parsed.NEWS_ROTATION_SIZE,

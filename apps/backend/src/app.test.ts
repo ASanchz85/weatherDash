@@ -150,14 +150,14 @@ describe('API de noticias', () => {
       airQualityProvider: { fetchAirQuality: vi.fn() },
       news: {
         config: {
-          feedUrls: {
-            national: 'https://x/n',
-            international: 'https://x/i',
-            economy: 'https://x/e',
-            markets: 'https://x/m',
-            commemorations: 'https://x/c/{MM}/{DD}',
-            motorsport: 'https://x/mo',
-            nba: 'https://x/nba',
+          feedEndpoints: {
+            national: [{ url: 'https://x/n' }],
+            international: [{ url: 'https://x/i' }],
+            economy: [{ url: 'https://x/e' }],
+            markets: [{ url: 'https://x/m' }],
+            commemorations: [{ url: 'https://x/c/{MM}/{DD}' }],
+            motorsport: [{ url: 'https://x/mo' }],
+            nba: [{ url: 'https://x/nba', category: 'Noticias' }],
           },
           refreshIntervalMs: 3600000,
           requestTimeoutMs: 8000,

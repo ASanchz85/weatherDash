@@ -21,14 +21,18 @@ describe('loadConfig', () => {
     });
     expect(config.ui).toEqual({ rotationIntervalMs: 300000, newsItemDurationMs: 60000, pinnedScreen: null });
     expect(config.news).toEqual({
-      feedUrls: {
-        national: 'https://www.europapress.es/rss/rss.aspx?ch=66',
-        international: 'https://www.europapress.es/rss/rss.aspx?ch=69',
-        economy: 'https://e00-expansion.uecdn.es/rss/economia.xml',
-        markets: 'https://e00-expansion.uecdn.es/rss/mercados.xml',
-        commemorations: 'https://es.wikipedia.org/api/rest_v1/feed/onthisday/events/{MM}/{DD}',
-        motorsport: 'https://es.motorsport.com/rss/all/news/',
-        nba: 'https://www.nbamaniacs.com/feed/',
+      feedEndpoints: {
+        national: [{ url: 'https://www.europapress.es/rss/rss.aspx?ch=66' }],
+        international: [{ url: 'https://www.europapress.es/rss/rss.aspx?ch=69' }],
+        economy: [{ url: 'https://e00-expansion.uecdn.es/rss/economia.xml' }],
+        markets: [{ url: 'https://e00-expansion.uecdn.es/rss/mercados.xml' }],
+        commemorations: [{ url: 'https://es.wikipedia.org/api/rest_v1/feed/onthisday/events/{MM}/{DD}' }],
+        motorsport: [{ url: 'https://es.motorsport.com/rss/all/news/' }],
+        nba: [
+          { url: 'https://www.nbamaniacs.com/noticias/feed/', category: 'Noticias' },
+          { url: 'https://www.nbamaniacs.com/pospartidos/feed/', category: 'Resultados' },
+          { url: 'https://www.nbamaniacs.com/rumores-nba/feed/', category: 'Rumores' },
+        ],
       },
       refreshIntervalMs: 3600000,
       requestTimeoutMs: 8000,
@@ -46,21 +50,25 @@ describe('loadConfig', () => {
     });
 
     expect(config.news.rotationSize).toBe(8);
-    expect(config.news.feedUrls.national).toBe('https://example.com/nacional.xml');
-    expect(config.news.feedUrls.markets).toBe('https://e00-expansion.uecdn.es/rss/mercados.xml');
+    expect(config.news.feedEndpoints.national).toEqual([{ url: 'https://example.com/nacional.xml' }]);
+    expect(config.news.feedEndpoints.markets).toEqual([{ url: 'https://e00-expansion.uecdn.es/rss/mercados.xml' }]);
     expect(config.news.refreshIntervalMs).toBe(120000);
     expect(config.ui.newsItemDurationMs).toBe(30000);
   });
 
-  it('permite sobrescribir la URL de cada feed con su variable NEWS_FEED_<ID>_URL', () => {
+  it('permite sobrescribir la URL de cada endpoint con su variable de entorno', () => {
     const config = loadConfig({
       NEWS_FEED_MOTORSPORT_URL: 'https://example.com/motor.xml',
-      NEWS_FEED_NBA_URL: 'https://example.com/nba.xml',
+      NEWS_FEED_NBA_RESULTS_URL: 'https://example.com/nba-resultados.xml',
     });
 
-    expect(config.news.feedUrls.motorsport).toBe('https://example.com/motor.xml');
-    expect(config.news.feedUrls.nba).toBe('https://example.com/nba.xml');
-    expect(() => loadConfig({ NEWS_FEED_NBA_URL: 'no-es-url' })).toThrow(ConfigError);
+    expect(config.news.feedEndpoints.motorsport).toEqual([{ url: 'https://example.com/motor.xml' }]);
+    expect(config.news.feedEndpoints.nba.map(({ url }) => url)).toEqual([
+      'https://www.nbamaniacs.com/noticias/feed/',
+      'https://example.com/nba-resultados.xml',
+      'https://www.nbamaniacs.com/rumores-nba/feed/',
+    ]);
+    expect(() => loadConfig({ NEWS_FEED_NBA_RUMORS_URL: 'no-es-url' })).toThrow(ConfigError);
   });
 
   it('permite configurar o desactivar la rotación de vistas', () => {

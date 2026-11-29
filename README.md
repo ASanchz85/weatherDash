@@ -128,7 +128,9 @@ El backend lee el fichero `.env` de la raíz del repositorio (ver `.env.example`
 | `NEWS_FEED_ECONOMY_URL`          | Expansión `economia.xml`  | RSS de la rotación Economía.                                          |
 | `NEWS_FEED_COMMEMORATIONS_URL`   | API «On this day» de es.wikipedia.org | Efemérides del día. `{MM}` y `{DD}` se sustituyen por el mes y el día locales. |
 | `NEWS_FEED_MOTORSPORT_URL`       | Motorsport.com `rss/all/news` | RSS de la rotación Motor.                                          |
-| `NEWS_FEED_NBA_URL`              | NBAManiacs `feed`       | RSS de la rotación NBA.                                                  |
+| `NEWS_FEED_NBA_NEWS_URL`         | NBAManiacs `noticias/feed`    | RSS de la sección NBA «Noticias».                                    |
+| `NEWS_FEED_NBA_RESULTS_URL`      | NBAManiacs `pospartidos/feed` | RSS de la sección NBA «Resultados».                                  |
+| `NEWS_FEED_NBA_RUMORS_URL`       | NBAManiacs `rumores-nba/feed` | RSS de la sección NBA «Rumores».                                     |
 | `NEWS_REFRESH_INTERVAL`          | `3600000`       | Cada cuánto consulta el backend los siete feeds en ms (1 hora); mínimo 60000. Las efemérides solo se piden si aún no hay las de hoy. El timeout es `WEATHER_REQUEST_TIMEOUT`. |
 | `NEWS_ROTATION_SIZE`             | `5`             | Noticias de cada rotación de un feed (1-20): las que el backend elige de la base de datos y las que caben en la lista lateral. |
 
@@ -317,7 +319,7 @@ Todas las medidas pueden ser `null`. `pm10` y `pm25` son concentraciones en µg/
 ## Integración con Europa Press
 
 - Los feeds RSS 2.0 se parsean con `fast-xml-parser` desde la fábrica común `news.rss.ts` y cada `item` se valida con Zod en `europa-press/europa-press.adapter.ts` (`title`, `link`, `enclosure`, `pubDate`; `description`, `guid` y `category` son opcionales). Un ítem inválido o sin imagen se omite sin invalidar el resto del feed.
-- Si un feed falla se registra y se conservan las noticias que ya había; los demás feeds se actualizan igualmente.
+- Si un feed falla se registra y se conservan las noticias que ya había; los demás feeds se actualizan igualmente. En un feed con varios endpoints (NBA) un endpoint caído no impide guardar los demás.
 
 ## Integración con Expansión
 
@@ -326,13 +328,13 @@ Todas las medidas pueden ser `null`. `pm10` y `pm25` son concentraciones en µg/
 
 ## Integración con Motorsport.com y NBAManiacs
 
-- Los feeds Motor (`https://es.motorsport.com/rss/all/news/`) y NBA (`https://www.nbamaniacs.com/feed/`) son RSS 2.0 con la foto en `enclosure` y varias `<category>` por ítem. Los adapta `modules/news/motorsport/` y `modules/news/nba/` sobre `news.enclosure.ts`, que toma como foto el primer `enclosure` de tipo imagen (NBAManiacs añade también vídeos), descarta la noticia si no hay ninguno y descarta los enlaces repetidos.
+- Los feeds Motor (`https://es.motorsport.com/rss/all/news/`) y NBA son RSS 2.0 con la foto en `enclosure` y varias `<category>` por ítem. Los adapta `modules/news/motorsport/` y `modules/news/nba/` sobre `news.enclosure.ts`, que toma como foto el primer `enclosure` de tipo imagen (NBAManiacs añade también vídeos), descarta la noticia si no hay ninguno y descarta los enlaces repetidos.
 - **Motor**: la categoría es la última (la serie: MotoGP, Fórmula 1…; la primera es el circuito), el enlace se guarda sin los parámetros `utm_*` y la descripción se limpia de «Sigue leyendo» y de los bloques de enlaces relacionados («Recuerda:», «Apunta:»…) y se recorta hasta la última frase completa, porque el feed la corta a mitad de frase.
-- **NBA**: la categoría es la primera (la sección: Noticias, Artículos…; el resto son equipos y jugadores) y de la descripción se quitan la miniatura, el enlace de vuelta al artículo («La entrada … se publicó primero en…») y la firma «Source:».
+- **NBA**: no se guardan las previas de partidos (categoría «Previas NBA» o ruta `/previas/`); los tres feeds de sección no las publican, pero el feed general `…/feed/` sí. Un único feed `nba` alimentado por tres endpoints de NBAManiacs (`noticias/feed`, `pospartidos/feed` y `rumores-nba/feed`). La categoría guardada es la del endpoint, cerrada a «Noticias», «Resultados» o «Rumores», sea cual sea la que publique el XML (sección, equipos y jugadores). De la descripción se quitan la miniatura, el enlace de vuelta al artículo («La entrada … se publicó primero en…») y la firma «Source:». Si un enlace sale en varias secciones se conserva el del primer endpoint, y un endpoint caído no impide guardar los otros. La retención es la de siempre (hoy y ayer), por lo que «Rumores» puede quedar vacío si no hay publicaciones recientes.
 
 ## Añadir un feed de noticias
 
-1. **Backend**: añade una entrada a `NEWS_FEED_DEFINITIONS` en `modules/news/news.feeds.ts` (fuente, variable `NEWS_FEED_<ID>_URL`, URL por defecto y, si solo vale el día en que se publica, `daily`). De ella salen el tipo `NewsFeed`, la validación de la variable de entorno y la pantalla fijable `news-<id>`. Si el feed usa un RSS nuevo, crea su adapter y su proveedor con `defineRssSource` (`news.rss.ts`) y regístralo en `providersBySource` de `server.ts`.
+1. **Backend**: añade una entrada a `NEWS_FEED_DEFINITIONS` en `modules/news/news.feeds.ts` (fuente, `endpoints` con su variable `NEWS_FEED_<ID>[_<SECCIÓN>]_URL` y su URL por defecto —con `category` si el feed junta varios endpoints bajo categorías cerradas— y, si solo vale el día en que se publica, `daily`). De ella salen el tipo `NewsFeed`, la validación de la variable de entorno y la pantalla fijable `news-<id>`. Si el feed usa un RSS nuevo, crea su adapter y su proveedor con `defineRssSource` (`news.rss.ts`) y regístralo en `providersBySource` de `server.ts`.
 2. **Base de datos**: añade una migración al final de `MIGRATIONS` (`database/database.ts`) que recree la tabla `news` con el `CHECK` ampliado; nunca se edita una migración ya publicada. Un test comprueba que la tabla admite todos los feeds del registro.
 3. **Frontend**: añade el feed a `NEWS_FEEDS` en `types/news.ts` (etiqueta, proveedor que firma el hero y nombre del vídeo de `assets/video`) y colócalo en `NEWS_CYCLE_ORDER`.
 4. **Documentación y entorno**: actualiza este README y `.env.example`.
