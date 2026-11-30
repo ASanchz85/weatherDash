@@ -76,6 +76,7 @@
   left: 50%;
   margin-bottom: 0.35em;
   transform: translateX(-50%);
+  font-size: 1.45em;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -119,6 +120,7 @@
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   padding-top: 0.4em;
+  font-size: 1.1em;
   color: var(--color-text-muted);
   line-height: 1.4;
 }
