@@ -47,16 +47,16 @@ describe('WeeklyForecast', () => {
     expect(tones).toEqual(['neutral', 'rain', 'neutral', 'sun', 'sun', 'neutral', 'neutral']);
   });
 
-  it('colorea las temperaturas según su tramo y deja en blanco las intermedias', () => {
+  it('colorea las temperaturas según su tramo', () => {
     const data = buildWeatherData();
     const [first, ...rest] = data.forecast;
     data.forecast = [{ ...first!, temperatureMax: 38, temperatureMin: -2 }, ...rest];
     render(<WeeklyForecast state={{ status: 'ready', data, refreshFailed: false }} />);
 
     const today = screen.getAllByRole('listitem')[0]!;
-    expect(within(today).getByText('38°')).toHaveAttribute('data-temperature-tone', 'hot');
+    expect(within(today).getByText('38°')).toHaveAttribute('data-temperature-tone', 'very-hot');
     expect(within(today).getByText('-2°')).toHaveAttribute('data-temperature-tone', 'freezing');
-    // 11° de máxima el día siguiente cae en el tramo azul; 2° de mínima, en el azul oscuro.
+    // 11° de máxima el día siguiente cae en el tramo turquesa; 2° de mínima, en el azul claro.
     const tomorrow = screen.getAllByRole('listitem')[1]!;
     expect(within(tomorrow).getByText('11°')).toHaveAttribute('data-temperature-tone', 'cool');
     expect(within(tomorrow).getByText('2°')).toHaveAttribute('data-temperature-tone', 'cold');

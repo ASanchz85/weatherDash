@@ -72,10 +72,9 @@ describe('HourlyForecast', () => {
     render(<HourlyForecast state={ready({ hourly })} />);
 
     const labels = screen.getAllByTestId('hourly-temperature');
-    expect(labels[0]).toHaveAttribute('data-temperature-tone', 'warm');
+    expect(labels[0]).toHaveAttribute('data-temperature-tone', 'hot');
     expect(labels[1]).toHaveAttribute('data-temperature-tone', 'freezing');
-    expect(labels[2]).toHaveAttribute('data-temperature-tone', 'neutral');
-    expect(labels[2]).not.toHaveAttribute('style');
+    expect(labels[2]).toHaveAttribute('data-temperature-tone', 'pleasant');
   });
 
   it('explica los colores en la leyenda', () => {
