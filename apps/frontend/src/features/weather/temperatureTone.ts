@@ -32,8 +32,14 @@ export function temperatureTone(value: number | null): TemperatureTone {
   return 'extreme-cold';
 }
 
+/** Variable CSS del color de una temperatura; `undefined` si no hay dato. */
+export function temperatureColor(value: number | null): string | undefined {
+  const tone = temperatureTone(value);
+  return tone === 'neutral' ? undefined : `var(--temp-${tone})`;
+}
+
 /** Estilo en línea para que el color gane a cualquier color heredado del contenedor. */
 export function temperatureStyle(value: number | null): CSSProperties | undefined {
-  const tone = temperatureTone(value);
-  return tone === 'neutral' ? undefined : { color: `var(--temp-${tone})` };
+  const color = temperatureColor(value);
+  return color === undefined ? undefined : { color };
 }

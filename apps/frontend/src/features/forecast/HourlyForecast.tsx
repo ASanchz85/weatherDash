@@ -40,6 +40,11 @@ function HourlyChart({ hourly }: { hourly: readonly HourlyForecastData[] }) {
         points.map(({ temperature }) => temperature),
       )}
     >
+      <p className={styles.legend} aria-hidden="true">
+        <span className={styles.legendLine}>Temperatura</span>
+        <span className={styles.legendRain}>Lluvia</span>
+      </p>
+
       <div className={styles.plot}>
         <div className={styles.bars} aria-hidden="true">
           {hourly.map(({ time, precipitationProbability }) => (
@@ -70,11 +75,6 @@ function HourlyChart({ hourly }: { hourly: readonly HourlyForecastData[] }) {
             <span className={styles.dot} />
           </span>
         ))}
-
-        <p className={styles.legend} aria-hidden="true">
-          <span className={styles.legendLine}>Temperatura</span>
-          <span className={styles.legendRain}>Lluvia</span>
-        </p>
       </div>
 
       <div className={styles.hours} aria-hidden="true">

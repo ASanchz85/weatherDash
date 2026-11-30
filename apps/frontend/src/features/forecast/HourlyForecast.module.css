@@ -82,10 +82,8 @@
 }
 
 .legend {
-  position: absolute;
-  top: 0;
-  left: 0;
   display: flex;
+  flex: none;
   gap: 1.2em;
   margin: 0;
   font-size: 0.85em;

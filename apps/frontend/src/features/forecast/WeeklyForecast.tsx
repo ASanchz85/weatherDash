@@ -1,7 +1,9 @@
 import { Umbrella } from 'lucide-react';
+import type { CSSProperties } from 'react';
 
 import type { DailyForecast } from '../../types/weather';
 import { Temperature } from '../weather/Temperature';
+import { temperatureColor } from '../weather/temperatureTone';
 import { WeatherIcon } from '../weather/WeatherIcon';
 import { formatPercentage } from '../weather/weatherFormat';
 import type { WeatherState } from '../dashboard/useDashboardData';
@@ -19,7 +21,10 @@ interface ForecastDayProps {
 
 function ForecastDay({ day, isToday }: ForecastDayProps) {
   return (
-    <li className={isToday ? `${styles.day} ${styles.today}` : styles.day}>
+    <li
+      className={isToday ? `${styles.day} ${styles.today}` : styles.day}
+      style={isToday ? ({ '--highlight-color': temperatureColor(day.temperatureMax) } as CSSProperties) : undefined}
+    >
       <time className={styles.weekday} dateTime={day.date}>
         {isToday ? 'Hoy' : formatWeekdayShort(day.date)}
       </time>
