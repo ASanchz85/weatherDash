@@ -1,7 +1,17 @@
 import type { CSSProperties } from 'react';
 
-/** Tramos de color de la temperatura; `neutral` es el blanco por defecto. */
-export type TemperatureTone = 'hot' | 'warm' | 'mild' | 'cool' | 'cold' | 'freezing' | 'neutral';
+/** Tramos de color de la temperatura; `neutral` es el color por defecto cuando no hay dato. */
+export type TemperatureTone =
+  | 'extreme-cold'
+  | 'freezing'
+  | 'cold'
+  | 'cool'
+  | 'pleasant'
+  | 'warm'
+  | 'hot'
+  | 'very-hot'
+  | 'extreme-heat'
+  | 'neutral';
 
 /**
  * Tramo de una temperatura. Se evalúa sobre el valor redondeado, que es el que se muestra,
@@ -11,13 +21,15 @@ export function temperatureTone(value: number | null): TemperatureTone {
   if (value === null) return 'neutral';
   const shown = Math.round(value);
 
-  if (shown > 36) return 'hot';
-  if (shown > 29) return 'warm';
-  if (shown > 22) return 'mild';
-  if (shown < 0) return 'freezing';
-  if (shown < 7) return 'cold';
-  if (shown < 12) return 'cool';
-  return 'neutral';
+  if (shown >= 40) return 'extreme-heat';
+  if (shown >= 35) return 'very-hot';
+  if (shown >= 30) return 'hot';
+  if (shown >= 25) return 'warm';
+  if (shown >= 18) return 'pleasant';
+  if (shown >= 10) return 'cool';
+  if (shown >= 0) return 'cold';
+  if (shown >= -10) return 'freezing';
+  return 'extreme-cold';
 }
 
 /** Estilo en línea para que el color gane a cualquier color heredado del contenedor. */
