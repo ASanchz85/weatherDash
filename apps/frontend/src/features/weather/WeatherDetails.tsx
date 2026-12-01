@@ -13,6 +13,7 @@ import { Metric } from '../../components/Metric';
 import type { WeatherData } from '../../types/weather';
 import { windSeverity } from '../wind-air/windAirSeverity';
 import { Temperature } from './Temperature';
+import { temperatureColor } from './temperatureTone';
 import styles from './WeatherDetails.module.css';
 import { WeatherIcon } from './WeatherIcon';
 import {
@@ -87,6 +88,7 @@ export function WeatherDetails({ data, refreshFailed }: WeatherDetailsProps) {
           label="Sensación"
           value={<Temperature value={current.apparentTemperature} />}
           highlighted
+          highlightColor={temperatureColor(current.apparentTemperature)}
         />
         <Metric
           icon={Droplets}

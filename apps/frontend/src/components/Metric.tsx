@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { SEVERITY_LABELS, severityAttributes, type Severity } from '../features/severity/severity';
 import styles from './Metric.module.css';
@@ -12,6 +12,8 @@ interface MetricProps {
   /** Texto breve junto al valor, con el color de la severidad si la hay; sustituye al nivel oculto. */
   detail?: string;
   highlighted?: boolean;
+  /** Color del borde resaltado; por defecto el del tema. */
+  highlightColor?: string;
   /** Colorea el valor y, desde el nivel de alerta, tinta la ficha. */
   severity?: Severity | null;
   /** Altura reducida para vistas con muchas fichas. */
@@ -27,6 +29,7 @@ export function Metric({
   value,
   detail,
   highlighted = false,
+  highlightColor,
   severity = null,
   compact = false,
   wide = false,
@@ -41,7 +44,11 @@ export function Metric({
     .join(' ');
 
   return (
-    <div className={className} {...severityAttributes(severity)}>
+    <div
+      className={className}
+      style={highlightColor ? ({ '--highlight-color': highlightColor } as CSSProperties) : undefined}
+      {...severityAttributes(severity)}
+    >
       <dt className={styles.label}>
         <Icon className={styles.icon} strokeWidth={1.75} aria-hidden="true" />
         {label}
