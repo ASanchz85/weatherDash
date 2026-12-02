@@ -43,6 +43,20 @@ interface NewsFeedDefinition {
   daily?: true;
 }
 
+/** Hora de Madrid: partidos de noche y, en fin de semana, también los de tarde. La última consulta de la noche cae entre las 08:00 y las 09:00. */
+export const NBA_RESULTS_SCHEDULE = {
+  windowsEnvVar: 'NEWS_NBA_RESULTS_WINDOWS',
+  defaultWindows: 'daily 00:00-09:00; sat,sun 17:00-24:00',
+  minIntervalMs: 55 * 60 * 1000,
+} as const;
+
+/** La clasificación solo cambia cuando acaban partidos: se consulta con las mismas ventanas que los resultados. */
+export const NBA_STANDINGS_ENDPOINT = {
+  envVar: 'NEWS_FEED_NBA_STANDINGS_URL',
+  defaultUrl: 'https://site.api.espn.com/apis/v2/sports/basketball/nba/standings',
+  schedule: NBA_RESULTS_SCHEDULE,
+} as const;
+
 /** Fuente única de los feeds de noticias: de aquí salen los tipos, la configuración, las pantallas fijables y los proveedores. */
 export const NEWS_FEED_DEFINITIONS = {
   national: {
@@ -94,12 +108,7 @@ export const NEWS_FEED_DEFINITIONS = {
         defaultUrl: 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard',
         category: 'Resultados',
         source: 'espn-nba',
-        // Hora de Madrid: partidos de noche y, en fin de semana, también los de tarde. La última consulta de la noche cae entre las 08:00 y las 09:00.
-        schedule: {
-          windowsEnvVar: 'NEWS_NBA_RESULTS_WINDOWS',
-          defaultWindows: 'daily 00:00-09:00; sat,sun 17:00-24:00',
-          minIntervalMs: 55 * 60 * 1000,
-        },
+        schedule: NBA_RESULTS_SCHEDULE,
       },
       {
         envVar: 'NEWS_FEED_NBA_RUMORS_URL',

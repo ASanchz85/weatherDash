@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { buildGameItem, buildNewsItems } from '../../test/newsFixtures';
+import { buildGameItem, buildNewsItems, buildStandingsItem } from '../../test/newsFixtures';
 import type { NewsRotation } from '../../types/news';
 import { NewsDashboard } from './NewsDashboard';
 
@@ -25,6 +25,17 @@ describe('NewsDashboard', () => {
     expect(screen.getByRole('region', { name: 'Magic' })).toBeInTheDocument();
     expect(screen.getByText('ESPN')).toBeInTheDocument();
     expect(screen.queryByText('NBAManiacs')).not.toBeInTheDocument();
+  });
+
+  it('la clasificación se muestra con su propio hero y aparece como un titular más en la lista lateral', () => {
+    renderDashboard({ feed: 'nba', size: 5, items: [buildGameItem(), buildStandingsItem()] }, 1);
+
+    expect(screen.getByRole('table', { name: 'Este' })).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: 'Oeste' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Magic' })).not.toBeInTheDocument();
+    const items = screen.getAllByRole('listitem');
+    expect(items.map((item) => item.textContent)).toEqual(['Magic 116 – 91 Wizards', 'Clasificación NBA']);
+    expect(items[1]).toHaveAttribute('aria-current', 'true');
   });
 
   it('la lista lateral mezcla partidos y noticias y resalta el elemento activo', () => {

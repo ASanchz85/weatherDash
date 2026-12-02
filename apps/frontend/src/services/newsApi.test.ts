@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { buildGameResult } from '../test/newsFixtures';
+import { buildGameResult, buildStandings } from '../test/newsFixtures';
 import { fetchNewsRotation, NewsApiError, parseNewsRotation, upscaleEnclosure } from './newsApi';
 
 afterEach(() => {
@@ -95,6 +95,28 @@ describe('parseNewsRotation', () => {
     expect(
       parse({ ...game, teams: [{ ...game.teams[0], leader: { name: 'Sin datos' } }, game.teams[1]] }),
     ).toThrow(NewsApiError);
+  });
+
+  it('acepta la clasificación de la NBA y la conserva en la noticia', () => {
+    const standings = buildStandings();
+    const standingsItem = { ...apiItem, id: -1, enclosureUrl: '', category: 'Clasificación', standings };
+
+    const [item] = parseNewsRotation({ feed: 'nba', size: 5, items: [standingsItem] }).items;
+
+    expect(item?.standings).toEqual(standings);
+    expect(item?.imageUrl).toBe('');
+  });
+
+  it('rechaza una clasificación con formato inesperado', () => {
+    const standings = buildStandings();
+    const parse = (value: unknown) => () =>
+      parseNewsRotation({ feed: 'nba', size: 5, items: [{ ...apiItem, standings: value }] });
+
+    expect(parse(null)).toThrow(NewsApiError);
+    expect(parse({ east: standings.east })).toThrow(NewsApiError);
+    expect(parse({ ...standings, west: 'Oeste' })).toThrow(NewsApiError);
+    expect(parse({ ...standings, east: [{ ...standings.east[0], wins: '13' }] })).toThrow(NewsApiError);
+    expect(parse({ ...standings, east: [{ ...standings.east[0], streak: 3 }] })).toThrow(NewsApiError);
   });
 
   it('rechaza formatos inesperados', () => {

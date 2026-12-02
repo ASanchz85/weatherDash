@@ -1,8 +1,10 @@
 import type { GameResult } from './espn-nba/game-result.js';
+import type { NbaStandings } from './espn-nba/standings.js';
 import type { NewsFeed } from './news.feeds.js';
 
 export { NEWS_FEEDS, type NewsFeed } from './news.feeds.js';
 export type { GameResult } from './espn-nba/game-result.js';
+export type { NbaStandings, StandingsTeam } from './espn-nba/standings.js';
 
 /** Noticia normalizada a partir de un `item` del RSS. */
 export interface ParsedNewsItem {
@@ -40,6 +42,8 @@ export interface NewsItemDto {
   publishedAt: string;
   category: string;
   game?: GameResult;
+  /** Presente solo en la tarjeta de clasificación del feed de la NBA. */
+  standings?: NbaStandings;
 }
 
 export interface NewsRotation {

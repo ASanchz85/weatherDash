@@ -159,6 +159,10 @@ describe('API de noticias', () => {
             motorsport: [{ url: 'https://x/mo' }],
             nba: [{ url: 'https://x/nba', category: 'Noticias' }],
           },
+          nbaStandings: {
+            url: 'https://x/nba/clasificacion',
+            schedule: { windows: 'always', minIntervalMs: 3300000 },
+          },
           refreshIntervalMs: 3600000,
           requestTimeoutMs: 8000,
           rotationSize: 5,

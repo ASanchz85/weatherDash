@@ -1,8 +1,9 @@
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import type { CSSProperties } from 'react';
 
 import { HeroPanel } from '../../components/HeroPanel';
 import utilities from '../../styles/utilities.module.css';
 import { GAME_RESULTS_SOURCE, type GameTeam, type GameTeamStats, type NewsItem } from '../../types/news';
+import { FallbackImage } from './FallbackImage';
 import styles from './GameResultHero.module.css';
 import { formatCount, formatGameStatus, formatPercent } from './newsFormat';
 import { StatColumns, type StatColumn } from './StatColumns';
@@ -38,20 +39,6 @@ function teamColumns(team: GameTeam, rival: GameTeam): StatColumn[] {
       ...(optional && { optional }),
     };
   });
-}
-
-interface FallbackImageProps {
-  src: string | null;
-  alt: string;
-  className: string | undefined;
-  fallback: ReactNode;
-}
-
-/** Imagen externa que, si falta o no carga, se sustituye por un texto en lugar de dejar un hueco roto. */
-function FallbackImage({ src, alt, className, fallback }: FallbackImageProps) {
-  const [failed, setFailed] = useState(false);
-  if (!src || failed) return <>{fallback}</>;
-  return <img className={className} src={src} alt={alt} onError={() => setFailed(true)} />;
 }
 
 function TeamPane({ team, rival, side }: { team: GameTeam; rival: GameTeam; side: Side }) {

@@ -45,6 +45,16 @@ describe('loadConfig', () => {
           { url: 'https://www.nbamaniacs.com/rumores-nba/feed/', category: 'Rumores' },
         ],
       },
+      nbaStandings: {
+        url: 'https://site.api.espn.com/apis/v2/sports/basketball/nba/standings',
+        schedule: {
+          windows: [
+            { days: [0, 1, 2, 3, 4, 5, 6], startMinute: 0, endMinute: 540 },
+            { days: [6, 0], startMinute: 1020, endMinute: 1440 },
+          ],
+          minIntervalMs: 3300000,
+        },
+      },
       refreshIntervalMs: 3600000,
       requestTimeoutMs: 8000,
       rotationSize: 5,
@@ -80,6 +90,19 @@ describe('loadConfig', () => {
       'https://www.nbamaniacs.com/rumores-nba/feed/',
     ]);
     expect(() => loadConfig({ NEWS_FEED_NBA_RUMORS_URL: 'no-es-url' })).toThrow(ConfigError);
+  });
+
+  it('la clasificación de la NBA usa su URL y las ventanas de los resultados', () => {
+    const config = loadConfig({
+      NEWS_FEED_NBA_STANDINGS_URL: 'https://example.com/clasificacion',
+      NEWS_NBA_RESULTS_WINDOWS: 'mon 01:00-05:30',
+    });
+
+    expect(config.news.nbaStandings).toEqual({
+      url: 'https://example.com/clasificacion',
+      schedule: { windows: [{ days: [1], startMinute: 60, endMinute: 330 }], minIntervalMs: 3300000 },
+    });
+    expect(() => loadConfig({ NEWS_FEED_NBA_STANDINGS_URL: 'no-es-url' })).toThrow(ConfigError);
   });
 
   describe('NEWS_NBA_RESULTS_WINDOWS', () => {
