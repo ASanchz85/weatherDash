@@ -5,13 +5,14 @@ import { z } from 'zod';
 import {
   feedEndpoints,
   mapFeeds,
+  NBA_STANDINGS_ENDPOINT,
   NEWS_FEEDS,
   type NewsFeed,
   type NewsFeedEnvVar,
   type NewsFeedWindowsEnvVar,
   type ResolvedFeedEndpoint,
 } from '../modules/news/news.feeds.js';
-import { parseFetchWindows, type FetchWindows } from '../modules/news/news.schedule.js';
+import { parseFetchWindows, type FetchSchedule, type FetchWindows } from '../modules/news/news.schedule.js';
 import { DEFAULT_DATABASE_PATH, FRONTEND_DIST_PATH, ROOT_PATH } from './paths.js';
 
 const DEFAULT_PORT = 3000;
@@ -114,6 +115,7 @@ const envSchema = z
     ),
     UI_PINNED_SCREEN: z.preprocess(blankToUndefined, z.enum(['0', ...UI_SCREENS]).default('0')),
     ...newsFeedUrlSchemas,
+    [NBA_STANDINGS_ENDPOINT.envVar]: feedUrl(NBA_STANDINGS_ENDPOINT.defaultUrl),
     ...newsFeedWindowSchemas,
     NEWS_REFRESH_INTERVAL: z.preprocess(
       blankToUndefined,
@@ -158,6 +160,8 @@ export interface UiConfig {
 
 export interface NewsConfig {
   feedEndpoints: Record<NewsFeed, readonly ResolvedFeedEndpoint[]>;
+  /** Clasificación de la NBA; comparte ventanas de consulta con los resultados. */
+  nbaStandings: { url: string; schedule: FetchSchedule };
   refreshIntervalMs: number;
   requestTimeoutMs: number;
   /** Noticias de cada rotación de un feed: las que elige la base de datos y las que muestra la card lateral. */
@@ -227,6 +231,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
           }),
         })),
       ),
+      nbaStandings: {
+        url: parsed[NBA_STANDINGS_ENDPOINT.envVar],
+        schedule: {
+          windows: parsed[NBA_STANDINGS_ENDPOINT.schedule.windowsEnvVar],
+          minIntervalMs: NBA_STANDINGS_ENDPOINT.schedule.minIntervalMs,
+        },
+      },
       refreshIntervalMs: parsed.NEWS_REFRESH_INTERVAL,
       requestTimeoutMs: parsed.WEATHER_REQUEST_TIMEOUT,
       rotationSize: parsed.NEWS_ROTATION_SIZE,

@@ -130,7 +130,8 @@ El backend lee el fichero `.env` de la raíz del repositorio (ver `.env.example`
 | `NEWS_FEED_MOTORSPORT_URL`       | Motorsport.com `rss/all/news` | RSS de la rotación Motor.                                          |
 | `NEWS_FEED_NBA_NEWS_URL`         | NBAManiacs `noticias/feed`    | RSS de la sección NBA «Noticias».                                    |
 | `NEWS_FEED_NBA_RESULTS_URL`      | ESPN `scoreboard` (NBA)       | Scoreboard JSON de la sección NBA «Resultados» (sin clave de API).    |
-| `NEWS_NBA_RESULTS_WINDOWS`       | `daily 00:00-09:00; sat,sun 17:00-24:00` | Ventanas horarias en que se consulta ESPN, como máximo cada hora; `always` las desactiva. |
+| `NEWS_FEED_NBA_STANDINGS_URL`    | ESPN `standings` (NBA)        | Clasificación JSON de la tarjeta NBA «Clasificación» (sin clave de API). |
+| `NEWS_NBA_RESULTS_WINDOWS`       | `daily 00:00-09:00; sat,sun 17:00-24:00` | Ventanas horarias en que se consulta ESPN (resultados y clasificación), como máximo cada hora; `always` las desactiva. |
 | `NEWS_FEED_NBA_RUMORS_URL`       | NBAManiacs `rumores-nba/feed` | RSS de la sección NBA «Rumores».                                     |
 | `NEWS_REFRESH_INTERVAL`          | `3600000`       | Cada cuánto consulta el backend los siete feeds en ms (1 hora); mínimo 60000. Las efemérides solo se piden si aún no hay las de hoy. El timeout es `WEATHER_REQUEST_TIMEOUT`. |
 | `NEWS_ROTATION_SIZE`             | `5`             | Noticias de cada rotación de un feed (1-20): las que el backend elige de la base de datos y las que caben en la lista lateral. |
@@ -341,6 +342,15 @@ Todas las medidas pueden ser `null`. `pm10` y `pm25` son concentraciones en µg/
 - **Cuándo se consulta**: solo dentro de las ventanas de `NEWS_NBA_RESULTS_WINDOWS` (hora de las noticias, Europe/Madrid por defecto) y como máximo una vez cada 55 minutos, de modo que con el refresco horario por defecto se consulta cada hora. Por defecto: todos los días de 00:00 a 09:00 (partidos de noche; la última consulta cae entre las 08:00 y las 09:00) y sábados y domingos de 17:00 a 24:00 (partidos de tarde). Fuera de ellas solo hay una consulta de recuperación por arranque, y únicamente si no hay resultados guardados.
 - **Rotación**: en el feed `nba` los resultados van antes que las noticias, con un máximo del 60 % de la rotación (3 de 5 por defecto) mientras haya noticias con que completarla.
 - **Hero**: `GameResultHero` dibuja cuatro cuadrantes sobre un fondo con el color de cada equipo: arriba logo, marcador y REB/AST/TC (y 3P en pantallas anchas) con el mejor valor resaltado; abajo el líder de cada equipo con sus estadísticas y la insignia MVP para el de mayor `rating`.
+
+### Clasificación NBA (ESPN)
+
+- El endpoint es `https://site.api.espn.com/apis/v2/sports/basketball/nba/standings` (JSON, sin clave; ojo, la ruta es `/apis/v2/`, no `/apis/site/v2/`). Lo lee `modules/news/espn-nba/` (`standings.schema.ts`, `standings.mapper.ts`, `standings.provider.ts` y `standings.service.ts`).
+- ESPN devuelve las dos conferencias con todos los equipos sin ordenar; se ordenan por `playoffSeed` (con las victorias como respaldo) y se conservan los diez primeros de cada una: del 1.º al 6.º van a playoffs y del 7.º al 10.º al play-in. De cada equipo se guardan logo (variante oscura), récord, diferencia con el líder, racha y marca de clasificación (`x`, `y`, `z`, `*`, `xp`, `pb`, `e`).
+- No es una noticia de la tabla `news` (su `payload` significa «partido»): el servicio guarda la última clasificación en `snapshots` (`nba-standings`) y sobrevive a los reinicios. Si una consulta falla se sigue sirviendo la anterior, y no se muestra mientras ningún equipo haya jugado un partido.
+- **Cuándo se consulta**: con la misma política que los resultados (ventanas de `NEWS_NBA_RESULTS_WINDOWS`, mínimo de 55 minutos entre consultas y una única consulta de recuperación por arranque si no hay clasificación guardada).
+- **Rotación**: en el feed `nba` la clasificación ocupa un hueco fijo, justo después de los resultados: con el tamaño por defecto son hasta 3 resultados, la clasificación y una noticia o rumor (la que toque). Es un elemento sintético (`id` -1, categoría «Clasificación») con el campo `standings`.
+- **Hero**: `StandingsHero` dibuja dos tablas (Este en azul y Oeste en rojo, con acentos dorados al estilo All-Star) con una línea discontinua dorada entre el 6.º y el 7.º; la leyenda explica solo las marcas que aparecen.
 
 ## Añadir un feed de noticias
 

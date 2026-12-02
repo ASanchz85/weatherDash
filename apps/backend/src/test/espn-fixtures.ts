@@ -1,4 +1,78 @@
 import type { GameResult } from '../modules/news/espn-nba/game-result.js';
+import type { NbaStandings, StandingsTeam } from '../modules/news/espn-nba/standings.js';
+
+export interface StandingsEntryOptions {
+  abbreviation: string;
+  name?: string;
+  seed?: number;
+  wins?: number;
+  losses?: number;
+  gamesBehind?: string;
+  streak?: string;
+  clincher?: string;
+}
+
+/** Entrada de una conferencia en la clasificación de ESPN. */
+export function buildStandingsEntry({
+  abbreviation,
+  name = abbreviation,
+  seed,
+  wins = 10,
+  losses = 5,
+  gamesBehind = '-',
+  streak = 'W2',
+  clincher,
+}: StandingsEntryOptions): unknown {
+  const lower = abbreviation.toLowerCase();
+  const stat = (statName: string, value: number, displayValue: string) => ({ name: statName, value, displayValue });
+  return {
+    team: {
+      abbreviation,
+      shortDisplayName: name,
+      logos: [
+        { href: `https://a.espncdn.com/i/teamlogos/nba/500/${lower}.png`, rel: ['full', 'default'] },
+        { href: `https://a.espncdn.com/i/teamlogos/nba/500-dark/scoreboard/${lower}.png`, rel: ['full', 'scoreboard', 'dark'] },
+      ],
+    },
+    stats: [
+      stat('wins', wins, String(wins)),
+      stat('losses', losses, String(losses)),
+      stat('gamesBehind', 0, gamesBehind),
+      stat('streak', 1, streak),
+      ...(seed === undefined ? [] : [stat('playoffSeed', seed, String(seed))]),
+      ...(clincher === undefined ? [] : [stat('clincher', 1, clincher)]),
+    ],
+  };
+}
+
+/** Respuesta de ESPN con una conferencia por argumento: primero el Este y después el Oeste. */
+export function buildStandingsResponse(east: unknown[], west: unknown[]): unknown {
+  const conference = (name: string, abbreviation: string, entries: unknown[]) => ({
+    name,
+    abbreviation,
+    standings: { entries },
+  });
+  return { children: [conference('Eastern Conference', 'East', east), conference('Western Conference', 'West', west)] };
+}
+
+/** Clasificación ya normalizada, tal y como la entrega la API. */
+export function buildNbaStandings(): NbaStandings {
+  const team = (seed: number, abbreviation: string): StandingsTeam => ({
+    seed,
+    abbreviation,
+    name: abbreviation,
+    logo: `https://a.espncdn.com/i/teamlogos/nba/500-dark/scoreboard/${abbreviation.toLowerCase()}.png`,
+    wins: 20 - seed,
+    losses: seed,
+    gamesBehind: seed === 1 ? '-' : String(seed - 1),
+    streak: 'W1',
+    clincher: null,
+  });
+  return {
+    east: [team(1, 'DET'), team(2, 'BOS'), team(3, 'NY')],
+    west: [team(1, 'OKC'), team(2, 'SA'), team(3, 'HOU')],
+  };
+}
 
 interface FixtureLeader {
   name: 'points' | 'rebounds' | 'assists' | 'rating';

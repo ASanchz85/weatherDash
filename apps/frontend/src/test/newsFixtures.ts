@@ -1,4 +1,4 @@
-import type { GameResult, NewsItem, NewsRotation } from '../types/news';
+import type { GameResult, NbaStandings, NewsItem, NewsRotation, StandingsTeam } from '../types/news';
 
 export function buildNewsItems(count = 3): NewsItem[] {
   return Array.from({ length: count }, (_, index) => ({
@@ -81,6 +81,46 @@ export function buildGameItem(overrides: Partial<NewsItem> = {}): NewsItem {
     publishedAt: '2026-11-28T22:00:00.000Z',
     category: 'Resultados',
     game: buildGameResult(),
+    ...overrides,
+  };
+}
+
+function buildStandingsTeam(seed: number, name: string, overrides: Partial<StandingsTeam> = {}): StandingsTeam {
+  const abbreviation = name.slice(0, 3).toUpperCase();
+  return {
+    seed,
+    abbreviation,
+    name,
+    logo: `https://a.espncdn.com/i/teamlogos/nba/500-dark/scoreboard/${abbreviation.toLowerCase()}.png`,
+    wins: 20 - seed,
+    losses: seed + 2,
+    gamesBehind: seed === 1 ? '-' : String(seed - 1),
+    streak: seed % 2 === 0 ? 'L1' : 'W2',
+    clincher: null,
+    ...overrides,
+  };
+}
+
+/** Diez equipos por conferencia: el Este lo lidera Pistons con marca de conferencia y el Oeste, Thunder. */
+export function buildStandings(): NbaStandings {
+  const east = ['Pistons', 'Celtics', 'Knicks', 'Hawks', 'Heat', 'Magic', 'Raptors', 'Cavaliers', 'Bulls', 'Bucks'];
+  const west = ['Thunder', 'Spurs', 'Rockets', 'Lakers', 'Nuggets', 'Timberwolves', 'Suns', 'Clippers', 'Warriors', 'Mavericks'];
+  return {
+    east: east.map((name, index) => buildStandingsTeam(index + 1, name, index === 0 ? { clincher: 'z' } : {})),
+    west: west.map((name, index) => buildStandingsTeam(index + 1, name, index === 6 ? { clincher: 'pb' } : {})),
+  };
+}
+
+/** Elemento de la rotación NBA que es la clasificación. */
+export function buildStandingsItem(overrides: Partial<NewsItem> = {}): NewsItem {
+  return {
+    id: -1,
+    title: 'Clasificación NBA',
+    description: '',
+    imageUrl: '',
+    publishedAt: '2026-11-28T06:00:00.000Z',
+    category: 'Clasificación',
+    standings: buildStandings(),
     ...overrides,
   };
 }

@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { IN_MEMORY_DATABASE, openDatabase, type SqliteDatabase } from '../../database/database.js';
-import { buildGameResult } from '../../test/espn-fixtures.js';
+import { buildGameResult, buildNbaStandings } from '../../test/espn-fixtures.js';
 import { buildNewsItem } from '../../test/fixtures.js';
+import type { NbaStandingsService } from './espn-nba/standings.service.js';
 import { mapFeeds, mapSources } from './news.feeds.js';
 import { createNewsRepository } from './news.repository.js';
 import { parseFetchWindows, type FetchWindows } from './news.schedule.js';
@@ -469,6 +470,90 @@ describe('createNewsService', () => {
       expect(items).toHaveLength(5);
       expect(items.filter((item) => item.game)).toHaveLength(3);
       expect(items.slice(0, 3).every((item) => item.game)).toBe(true);
+    });
+  });
+
+  describe('clasificación de la NBA', () => {
+    const standingsFetchedAt = Date.UTC(2026, 10, 24, 6);
+    const nbaGame = (slug: string) =>
+      buildNewsItem(slug, { publishedAt: Date.UTC(2026, 10, 24, 3), game: buildGameResult({ eventId: slug }) });
+    const nbaArticle = (slug: string) => buildNewsItem(slug, { publishedAt: Date.UTC(2026, 10, 24, 9) });
+
+    function setupStandings(current: ReturnType<NbaStandingsService['current']>, rotationSize = 5) {
+      const db = openDatabase(IN_MEMORY_DATABASE);
+      databases.push(db);
+      const repository = createNewsRepository(db);
+      repository.saveItems('nba', [
+        ...['g1', 'g2', 'g3', 'g4'].map(nbaGame),
+        ...['a1', 'a2', 'a3'].map(nbaArticle),
+      ]);
+      const refresh = vi.fn(async () => undefined);
+      const provider: NewsProvider = { fetchFeed: vi.fn(async () => []) };
+      const service = createNewsService({
+        providers: mapSources(() => provider),
+        repository,
+        feedEndpoints,
+        nbaStandings: { refresh, current: () => current },
+        rotationSize,
+        timeZone: 'Europe/Madrid',
+        now: () => NOW,
+      });
+      return { service, refresh };
+    }
+
+    it('ocupa un hueco fijo tras los resultados: tres partidos, la clasificación y una noticia', () => {
+      const { service } = setupStandings({ standings: buildNbaStandings(), fetchedAt: standingsFetchedAt });
+
+      const items = service.nextRotation('nba').items;
+
+      expect(items).toHaveLength(5);
+      expect(items.map((item) => (item.game ? 'partido' : item.standings ? 'clasificación' : 'noticia'))).toEqual([
+        'partido',
+        'partido',
+        'partido',
+        'clasificación',
+        'noticia',
+      ]);
+      expect(items[3]).toEqual({
+        id: -1,
+        title: 'Clasificación NBA',
+        link: 'https://www.espn.com/nba/standings',
+        description: '',
+        enclosureUrl: '',
+        guid: 'espn-nba:standings',
+        publishedAt: '2026-11-24T06:00:00.000Z',
+        category: 'Clasificación',
+        standings: buildNbaStandings(),
+      });
+    });
+
+    it('sin clasificación la rotación se llena como siempre', () => {
+      const { service } = setupStandings(null);
+
+      const items = service.nextRotation('nba').items;
+
+      expect(items).toHaveLength(5);
+      expect(items.some((item) => item.standings)).toBe(false);
+    });
+
+    it('solo se añade al feed de la NBA', () => {
+      const { service } = setupStandings({ standings: buildNbaStandings(), fetchedAt: standingsFetchedAt });
+
+      expect(service.nextRotation('national').items.some((item) => item.standings)).toBe(false);
+    });
+
+    it('no se añade cuando la rotación tiene un único hueco', () => {
+      const { service } = setupStandings({ standings: buildNbaStandings(), fetchedAt: standingsFetchedAt }, 1);
+
+      expect(service.nextRotation('nba').items.some((item) => item.standings)).toBe(false);
+    });
+
+    it('el refresco consulta también la clasificación', async () => {
+      const { service, refresh } = setupStandings(null);
+
+      await service.refresh();
+
+      expect(refresh).toHaveBeenCalledTimes(1);
     });
   });
 });

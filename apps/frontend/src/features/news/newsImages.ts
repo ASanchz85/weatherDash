@@ -6,5 +6,8 @@ export function newsItemImageUrls(item: NewsItem): string[] {
   for (const team of item.game?.teams ?? []) {
     urls.push(team.logo ?? '', team.leader?.headshot ?? '');
   }
+  for (const team of [...(item.standings?.east ?? []), ...(item.standings?.west ?? [])]) {
+    urls.push(team.logo ?? '');
+  }
   return urls.filter((url) => url !== '');
 }

@@ -77,6 +77,28 @@ export interface GameResult {
   teams: [GameTeam, GameTeam];
 }
 
+export interface StandingsTeam {
+  /** Posición en la conferencia, desde 1. */
+  seed: number;
+  abbreviation: string;
+  name: string;
+  logo: string | null;
+  wins: number;
+  losses: number;
+  /** Diferencia con el líder tal y como la publica ESPN: «-» para el líder. */
+  gamesBehind: string | null;
+  /** Racha actual, p. ej. «W3» o «L2». */
+  streak: string | null;
+  /** Marca de clasificación de ESPN: «x», «y», «z», «*», «xp», «pb» o «e». */
+  clincher: string | null;
+}
+
+/** Los diez primeros de cada conferencia, de mejor a peor. */
+export interface NbaStandings {
+  east: StandingsTeam[];
+  west: StandingsTeam[];
+}
+
 export interface NewsItem {
   id: number;
   title: string;
@@ -89,6 +111,8 @@ export interface NewsItem {
   category: string;
   /** Presente cuando el elemento es el resultado de un partido en lugar de un artículo. */
   game?: GameResult;
+  /** Presente cuando el elemento es la clasificación de la NBA. */
+  standings?: NbaStandings;
 }
 
 /** Proveedor de los resultados de partidos; firma su pie de foto en lugar del proveedor del feed. */

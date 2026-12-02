@@ -8,6 +8,7 @@ import { createSqliteSnapshotStorage } from './database/sqlite-snapshot-storage.
 import { createOpenMeteoAirQualityProvider } from './modules/air-quality/air-quality.provider.js';
 import { createCommemorationsProvider } from './modules/news/commemorations/commemorations.provider.js';
 import { createEspnNbaProvider } from './modules/news/espn-nba/espn.provider.js';
+import { createEspnNbaStandingsProvider } from './modules/news/espn-nba/standings.provider.js';
 import { createEuropaPressProvider } from './modules/news/europa-press/europa-press.provider.js';
 import { createExpansionProvider } from './modules/news/expansion/expansion.provider.js';
 import { createMotorsportProvider } from './modules/news/motorsport/motorsport.provider.js';
@@ -42,6 +43,7 @@ const app = await buildApp({
   news: {
     config: config.news,
     providers: providersBySource,
+    nbaStandingsProvider: createEspnNbaStandingsProvider({ requestTimeoutMs: config.news.requestTimeoutMs }),
     repository: createNewsRepository(database),
     autoRefresh: true,
   },

@@ -1,4 +1,5 @@
 import type { ServiceLogger } from '../../shared/service-logger.js';
+import type { NbaStandingsService } from './espn-nba/standings.service.js';
 import { endpointSource, isDailyFeed, type NewsSource, type ResolvedFeedEndpoint } from './news.feeds.js';
 import type { NewsRepository } from './news.repository.js';
 import { startOfDay, startOfPreviousDay } from './news.retention.js';
@@ -6,6 +7,7 @@ import { isWithinWindows } from './news.schedule.js';
 import {
   NEWS_FEEDS,
   type NewsFeed,
+  type NewsItemDto,
   type NewsProvider,
   type NewsRotation,
   type ParsedNewsItem,
@@ -14,11 +16,20 @@ import {
 /** Proporción máxima de partidos en cada rotación: 3 de cada 5 con el tamaño por defecto. */
 const GAME_SHARE_PER_ROTATION = 0.6;
 
+/** Feed que intercala la tarjeta de clasificación, con título y enlace propios. */
+const STANDINGS_FEED: NewsFeed = 'nba';
+const STANDINGS_ITEM_ID = -1;
+const STANDINGS_TITLE = 'Clasificación NBA';
+const STANDINGS_CATEGORY = 'Clasificación';
+const STANDINGS_LINK = 'https://www.espn.com/nba/standings';
+
 export interface NewsServiceOptions {
   /** Proveedor que sabe leer cada tipo de endpoint. */
   providers: Record<NewsSource, NewsProvider>;
   repository: NewsRepository;
   feedEndpoints: Record<NewsFeed, readonly ResolvedFeedEndpoint[]>;
+  /** Clasificación de la NBA; si falta, el feed de la NBA solo entrega noticias y resultados. */
+  nbaStandings?: NbaStandingsService | undefined;
   /** Máximo de noticias que se entregan en cada rotación de un feed. */
   rotationSize: number;
   /** Zona horaria que define qué es «hoy» y «ayer». */
@@ -39,6 +50,7 @@ export function createNewsService({
   providers,
   repository,
   feedEndpoints,
+  nbaStandings,
   rotationSize,
   timeZone,
   logger,
@@ -108,7 +120,7 @@ export function createNewsService({
   }
 
   async function refreshOnce(): Promise<void> {
-    await Promise.all(NEWS_FEEDS.map(refreshFeed));
+    await Promise.all([...NEWS_FEEDS.map(refreshFeed), nbaStandings?.refresh()]);
   }
 
   return {
@@ -126,7 +138,10 @@ export function createNewsService({
     },
     nextRotation(feed) {
       const sinceMs = isDailyFeed(feed) ? startOfDay(now(), timeZone) : undefined;
-      const items = repository.takeNextBatch(feed, rotationSize, sinceMs, gameCap).map((item) => ({
+      const current = feed === STANDINGS_FEED && rotationSize > 1 ? nbaStandings?.current() : null;
+      // La clasificación ocupa un hueco fijo: el resto de la rotación son partidos y noticias o rumores.
+      const batchSize = current ? rotationSize - 1 : rotationSize;
+      const items: NewsItemDto[] = repository.takeNextBatch(feed, batchSize, sinceMs, gameCap).map((item) => ({
         id: item.id,
         title: item.title,
         link: item.link,
@@ -137,6 +152,22 @@ export function createNewsService({
         category: item.category,
         ...(item.game && { game: item.game }),
       }));
+      if (current) {
+        const standingsItem: NewsItemDto = {
+          id: STANDINGS_ITEM_ID,
+          title: STANDINGS_TITLE,
+          link: STANDINGS_LINK,
+          description: '',
+          enclosureUrl: '',
+          guid: 'espn-nba:standings',
+          publishedAt: new Date(current.fetchedAt).toISOString(),
+          category: STANDINGS_CATEGORY,
+          standings: current.standings,
+        };
+        // Los resultados van primero; la clasificación, justo después.
+        const gameCount = items.filter(({ game }) => game).length;
+        items.splice(gameCount, 0, standingsItem);
+      }
       return { feed, size: rotationSize, items };
     },
   };

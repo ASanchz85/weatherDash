@@ -1,0 +1,200 @@
+/* Paleta del All-Star: Este en azul NBA, Oeste en rojo NBA y dorado como acento */
+.standings {
+  --east: #1d428a;
+  --west: #c8102e;
+  --gold: #fdb927;
+
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.6cqi, 22px);
+  text-shadow: 0 2px 14px rgb(0 0 0 / 0.5);
+}
+
+/* Cada mitad del fondo lleva el color de su conferencia */
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, transparent 35%, rgb(8 11 18 / 0.55) 100%),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, #1d428a 70%, #0b0f17) 0%,
+      color-mix(in srgb, #1d428a 30%, #0b0f17) 50%,
+      color-mix(in srgb, #c8102e 30%, #0b0f17) 50%,
+      color-mix(in srgb, #c8102e 70%, #0b0f17) 100%
+    );
+}
+
+.tables {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: clamp(20px, 4.5cqi, 72px);
+}
+
+.conferenceBlock {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  font-size: clamp(0.8rem, 1.75cqi, 1.5rem);
+}
+
+.conferenceBlock[data-side='east'] {
+  --conference: var(--east);
+}
+
+.conferenceBlock[data-side='west'] {
+  --conference: var(--west);
+}
+
+/* La banda de la conferencia lleva su color y un filo dorado */
+.conference {
+  flex: none;
+  margin: 0;
+  padding: 0.25em 0.9em;
+  border-bottom: 3px solid var(--gold);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: color-mix(in srgb, var(--conference) 85%, #0b0f17);
+  font-size: 1.15em;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.table {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.head th {
+  padding: 0.35em 0;
+  font-size: 0.62em;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgb(242 244 248 / 0.65);
+}
+
+.row {
+  background: rgb(8 11 18 / 0.42);
+}
+
+.row[data-zone='play-in'] {
+  background: rgb(8 11 18 / 0.28);
+  color: rgb(242 244 248 / 0.8);
+}
+
+/* Línea dorada discontinua entre el sexto y el séptimo: separa los playoffs del play-in */
+.row[data-boundary='true'] td,
+.row[data-boundary='true'] th {
+  border-top: 2px dashed var(--gold);
+}
+
+.row th,
+.row td {
+  padding: 0;
+  border-bottom: 1px solid rgb(255 255 255 / 0.06);
+}
+
+.seed {
+  width: 9%;
+  text-align: center;
+  font-weight: 700;
+  color: var(--gold);
+}
+
+.logoCell {
+  width: 10%;
+  text-align: center;
+}
+
+.logo,
+.logoFallback {
+  display: block;
+  width: 1.9em;
+  height: 1.9em;
+  margin: 0 auto;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 6px rgb(0 0 0 / 0.45));
+}
+
+.team {
+  text-align: left;
+  font-weight: 700;
+}
+
+.teamName {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  vertical-align: bottom;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mark {
+  margin-left: 0.25em;
+  font-size: 0.6em;
+  font-weight: 700;
+  color: var(--gold);
+}
+
+.record,
+.behind,
+.streak {
+  text-align: center;
+}
+
+.record {
+  width: 16%;
+  font-weight: 700;
+}
+
+.behind {
+  width: 10%;
+  color: rgb(242 244 248 / 0.75);
+}
+
+.streak {
+  width: 11%;
+}
+
+.streak[data-trend='win'] {
+  color: var(--color-good);
+}
+
+.streak[data-trend='loss'] {
+  color: var(--color-danger);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.3em 1.6em;
+  margin: 0;
+  font-size: clamp(0.62rem, 1.2cqi, 0.95rem);
+  letter-spacing: 0.06em;
+  color: rgb(242 244 248 / 0.7);
+}
+
+.legendZone::before {
+  content: '';
+  display: inline-block;
+  width: 1.4em;
+  margin-right: 0.5em;
+  vertical-align: middle;
+  border-top: 2px solid var(--gold);
+}
+
+.legendPlayIn::before {
+  border-top-style: dashed;
+}

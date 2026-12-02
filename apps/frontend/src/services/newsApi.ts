@@ -4,9 +4,11 @@ import {
   type GamePlayer,
   type GameResult,
   type GameTeam,
+  type NbaStandings,
   type NewsFeedId,
   type NewsItem,
   type NewsRotation,
+  type StandingsTeam,
 } from '../types/news';
 
 export class NewsApiError extends Error {
@@ -24,17 +26,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-function invalidGame(): never {
-  throw new NewsApiError('Resultado de partido con formato inesperado');
+function invalidData(): never {
+  throw new NewsApiError('Elemento de noticias con formato inesperado');
 }
 
-const text = (value: unknown): string => (typeof value === 'string' ? value : invalidGame());
+const text = (value: unknown): string => (typeof value === 'string' ? value : invalidData());
 const nullableText = (value: unknown): string | null => (value === null ? null : text(value));
-const finite = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : invalidGame());
+const finite = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : invalidData());
 const nullableFinite = (value: unknown): number | null => (value === null ? null : finite(value));
 
 function parsePlayer(value: unknown): GamePlayer {
-  if (!isRecord(value) || !Array.isArray(value.stats)) return invalidGame();
+  if (!isRecord(value) || !Array.isArray(value.stats)) return invalidData();
   return {
     name: text(value.name),
     headshot: nullableText(value.headshot),
@@ -42,14 +44,14 @@ function parsePlayer(value: unknown): GamePlayer {
     position: nullableText(value.position),
     rating: finite(value.rating),
     stats: value.stats.map((stat: unknown) => {
-      if (!isRecord(stat)) return invalidGame();
+      if (!isRecord(stat)) return invalidData();
       return { label: text(stat.label), value: finite(stat.value) };
     }),
   };
 }
 
 function parseTeam(value: unknown): GameTeam {
-  if (!isRecord(value) || !isRecord(value.stats) || typeof value.winner !== 'boolean') return invalidGame();
+  if (!isRecord(value) || !isRecord(value.stats) || typeof value.winner !== 'boolean') return invalidData();
   const { stats } = value;
   return {
     abbreviation: text(value.abbreviation),
@@ -70,14 +72,34 @@ function parseTeam(value: unknown): GameTeam {
 }
 
 function parseGame(value: unknown): GameResult {
-  if (!isRecord(value) || !Array.isArray(value.teams) || value.teams.length !== 2) return invalidGame();
+  if (!isRecord(value) || !Array.isArray(value.teams) || value.teams.length !== 2) return invalidData();
   const [away, home] = value.teams as [unknown, unknown];
   return { overtimes: finite(value.overtimes), teams: [parseTeam(away), parseTeam(home)] };
 }
 
+function parseStandingsTeam(value: unknown): StandingsTeam {
+  if (!isRecord(value)) return invalidData();
+  return {
+    seed: finite(value.seed),
+    abbreviation: text(value.abbreviation),
+    name: text(value.name),
+    logo: nullableText(value.logo),
+    wins: finite(value.wins),
+    losses: finite(value.losses),
+    gamesBehind: nullableText(value.gamesBehind),
+    streak: nullableText(value.streak),
+    clincher: nullableText(value.clincher),
+  };
+}
+
+function parseStandings(value: unknown): NbaStandings {
+  if (!isRecord(value) || !Array.isArray(value.east) || !Array.isArray(value.west)) return invalidData();
+  return { east: value.east.map(parseStandingsTeam), west: value.west.map(parseStandingsTeam) };
+}
+
 function parseItem(value: unknown): NewsItem {
   if (!isRecord(value)) throw new NewsApiError('Noticia con formato inesperado');
-  const { id, title, description, enclosureUrl, publishedAt, category, game } = value;
+  const { id, title, description, enclosureUrl, publishedAt, category, game, standings } = value;
 
   if (
     typeof id !== 'number' ||
@@ -99,6 +121,7 @@ function parseItem(value: unknown): NewsItem {
     publishedAt,
     category,
     ...(game !== undefined && { game: parseGame(game) }),
+    ...(standings !== undefined && { standings: parseStandings(standings) }),
   };
 }
 

@@ -7,6 +7,8 @@ import { createAirQualityService } from './modules/air-quality/air-quality.servi
 import type { AirQualitySnapshot } from './modules/air-quality/air-quality.types.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { createLocationService } from './modules/location/location.service.js';
+import type { NbaStandings, NbaStandingsProvider } from './modules/news/espn-nba/standings.js';
+import { createNbaStandingsService } from './modules/news/espn-nba/standings.service.js';
 import { startDailyRefresh } from './modules/news/news.daily-refresh.js';
 import type { NewsSource } from './modules/news/news.feeds.js';
 import type { NewsRepository } from './modules/news/news.repository.js';
@@ -26,6 +28,8 @@ export const NEWS_DEFAULT_TIME_ZONE = 'Europe/Madrid';
 export interface NewsOptions {
   config: NewsConfig;
   providers: Record<NewsSource, NewsProvider>;
+  /** Sin él, el feed de la NBA no incluye la tarjeta de clasificación. */
+  nbaStandingsProvider?: NbaStandingsProvider;
   repository: NewsRepository;
   /** Consulta los feeds al arrancar y después cada `config.refreshIntervalMs`. */
   autoRefresh?: boolean;
@@ -91,12 +95,25 @@ export async function buildApp({
   await app.register(airQualityRoutes, { airQualityService });
 
   if (news) {
+    const newsTimeZone = weatherConfig.timezone ?? NEWS_DEFAULT_TIME_ZONE;
+    const nbaStandings = news.nbaStandingsProvider
+      ? createNbaStandingsService({
+          provider: news.nbaStandingsProvider,
+          url: news.config.nbaStandings.url,
+          schedule: news.config.nbaStandings.schedule,
+          timeZone: newsTimeZone,
+          store: snapshotStorage?.storeFor<NbaStandings>('nba-standings'),
+          logger: app.log,
+          ...clock,
+        })
+      : undefined;
     const newsService = createNewsService({
       providers: news.providers,
       repository: news.repository,
       feedEndpoints: news.config.feedEndpoints,
+      nbaStandings,
       rotationSize: news.config.rotationSize,
-      timeZone: weatherConfig.timezone ?? NEWS_DEFAULT_TIME_ZONE,
+      timeZone: newsTimeZone,
       logger: app.log,
       ...clock,
     });

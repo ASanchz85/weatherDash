@@ -19,4 +19,4 @@ export interface SnapshotStorage {
 }
 
 /** Recursos que se persisten; cada uno ocupa una única fila. */
-export type SnapshotResource = 'weather' | 'air-quality';
+export type SnapshotResource = 'weather' | 'air-quality' | 'nba-standings';
